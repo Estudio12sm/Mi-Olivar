@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi Olivar</title>
+<meta name="description" content="Gestión de fincas, árboles y gastos">
+<meta name="theme-color" content="#3d4f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Olivar">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="cab">
+  <h1 id="titulo">Mi Olivar</h1>
+  <button id="nube" data-act="sync" type="button">Sin nube</button>
+</header>
+<nav id="nav" aria-label="Secciones">
+  <a href="#/inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Inicio</a>
+  <a href="#/mapa"><svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 4.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z"/></svg>Mapa</a>
+  <a href="#/arboles"><svg viewBox="0 0 24 24"><path d="M12 2c-5 0-8 3.500-8 7s3 6 7 6v7h2v-7c4 0 7-2.500 7-6s-3-7-8-7z"/></svg>Árboles</a>
+  <a href="#/gastos"><svg viewBox="0 0 24 24"><path d="M5 2v20l3-2 2 2 2-2 2 2 2-2 3 2V2zm3 5h8v2H8zm0 4h8v2H8zm0 4h5v2H8z"/></svg>Gastos</a>
+  <a href="#/ajustes"><svg viewBox="0 0 24 24"><path d="M3 5h10v2H3zm14 0h4v2h-4zM14 3h2v6h-2zM3 11h3v2H3zm7 0h11v2H10zM7 9h2v6H7zm-4 8h9v2H3zm13 0h5v2h-5zm-3-2h2v6h-2z"/></svg>Ajustes</a>
+</nav>
+<main id="vista"></main>
+<dialog id="dlg"></dialog>
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="lib/leaflet.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
