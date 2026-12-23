@@ -58,7 +58,8 @@ dialog img.grande{width:100%;border-radius:10px}
 #mapa{flex:1;min-height:0;background:#dfe3d2}
 .barmapa{display:flex;gap:8px;padding:8px;background:var(--papel);border-bottom:1px solid var(--linea)}
 .barmapa select{margin:0;flex:1;min-width:0}
-.barmapa button{flex:none;padding:8px 12px}
+.barmapa select{font-size:15px;padding:8px}
+.flota{position:absolute;right:12px;bottom:28px;z-index:800;box-shadow:0 2px 8px #0005}
 .guia{padding:14px 16px;background:var(--papel);text-align:center}
 .guia .total{line-height:1.1}
 .leaflet-container{font:inherit;font-size:15px}

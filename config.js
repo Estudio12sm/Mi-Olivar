@@ -1,3 +1,4 @@
-// ID de cliente de Google (Google Cloud > Credenciales > ID de cliente OAuth > Aplicación web).
-// No es una contraseña: puede estar a la vista. Vacío = la app funciona solo en este dispositivo.
-const GOOGLE_CLIENT_ID = '';
+// Claves públicas (identifican la app, no son contraseñas). Vacía = esa nube no está activada.
+const GOOGLE_CLIENT_ID = '';      // Google Cloud > ID de cliente OAuth > «Aplicación web» (web y APK)
+const MICROSOFT_CLIENT_ID = '';   // Microsoft Entra > ID de aplicación (cliente)
+const GOOGLE_PC = { id: '', secreto: '' };   // Solo para el programa de Windows: se rellena en el proyecto privado

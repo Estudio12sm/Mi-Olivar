@@ -121,9 +121,9 @@ async function reduce(file) {
     return await new Promise((ok, mal) => c.toBlob(b => b ? ok(b) : mal(new Error('foto')), 'image/jpeg', .82));
   } finally { URL.revokeObjectURL(url); }
 }
-async function guardaFotos(input, de, nombre) {
+async function guardaFotos(form, de, nombre) {
   let mal = 0;
-  for (const f of input?.files || []) {
+  for (const f of [...(form.camara?.files || []), ...(form.fotos?.files || [])]) {
     try { const b = await reduce(f), id = nid(); await ponBlob(id, b); await guarda('fotos', { id, de, nombre, fecha: hoy() }); }
     catch { mal++; }
   }
@@ -133,8 +133,8 @@ const fotosDe = id => vivos('fotos').filter(f => f.de === id);
 const htmlFotos = id => { const f = fotosDe(id); return f.length ? `<div class="fotos">${f.map(x => `<button type="button" data-act="verfoto" data-id="${esc(x.id)}" data-foto="${esc(x.id)}" aria-label="Ver foto">…</button>`).join('')}</div>` : ''; };
 async function blobFoto(id) {
   let b = await leeBlob(id); if (b) return b;
-  const f = uno('fotos', id); if (!f?.drive || !token() || !navigator.onLine) return null;
-  b = await (await drive(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.drive)}?alt=media`)).blob();
+  const f = uno('fotos', id), m = modoNube(); if (!m || !f?.[m] || !navigator.onLine) return null;
+  b = await nube().baja(f[m]);
   await ponBlob(id, b); return b;
 }
 let urls = [];
@@ -145,15 +145,17 @@ async function pintaFotos() {
     const u = URL.createObjectURL(b); urls.push(u); const i = new Image(); i.src = u; i.alt = 'Foto'; el.replaceChildren(i);
   }
 }
-const campoFotos = t => `<label>${t}<input type="file" name="fotos" accept="image/*" multiple></label>`;
+// En la APK el selector solo enseña la galería: se añade un botón aparte para la cámara.
+const campoFotos = t => `${enAndroid() ? '<label>Hacer una foto<input type="file" name="camara" accept="image/*" capture="environment"></label>' : ''}<label>${enAndroid() ? 'Elegir de la galería' : t}<input type="file" name="fotos" accept="image/*" multiple></label>`;
 
 /* ===== Vistas ===== */
 let limpia = null;
 const V = {};
+const botonesNube = () => `<p class="suave">Usa la misma cuenta en el móvil y en el ordenador y verás lo mismo en los dos. Es tu propia cuenta: nadie más ve tus datos.</p><div class="fila">${nubesActivas().map(m => `<button class="pri" data-act="elige" data-m="${m}">${NOMBRE_NUBE[m]}</button>`).join('')}</div>`;
 V.inicio = () => {
   const prob = vivos('incidencias').filter(i => !i.resuelta && uno('arboles', i.arbol)).sort((a, b) => cmp(b.fecha, a.fecha));
   const c = campana(hoy()), g = vivos('gastos').filter(x => campana(x.fecha) === c);
-  return `<button class="gordo" data-act="problema">Árbol con problema: estoy aquí</button>
+  return `${!modoNube() && nubesActivas().length ? `<section class="inc"><h2 style="margin-top:0">Guarda tus datos en tu nube</h2>${botonesNube()}</section>` : ''}<button class="gordo" data-act="problema">Árbol con problema: estoy aquí</button>
   <p class="suave" style="margin-top:8px">Ponte junto al tronco. Guarda el sitio, la foto y lo que le pasa.</p>
   <h2>Pendientes de mirar (${prob.length})</h2>
   ${prob.length ? `<ul class="lista">${prob.map(i => { const a = uno('arboles', i.arbol); return `<li><a href="#/arbol/${esc(a.id)}">${punto(a.estado)}<span class="cre"><b>${esc(i.tipo)}</b><small>${esc(nomFinca(a.finca))} · ${esc(nomArbol(a))} · ${fecha(i.fecha)}</small></span></a></li>`; }).join('')}</ul>`
@@ -208,29 +210,49 @@ V.gastos = () => {
   ${l.length ? `<h2>Por tipo</h2>${tablaG(grupo(g => g.categoria))}${fg.finca ? '' : `<h2>Por finca</h2>${tablaG(grupo(g => g.finca ? nomFinca(g.finca) : 'General'))}`}
   <h2>Apuntes</h2><ul class="lista">${l.map(g => `<li><button class="it" data-act="gasto" data-id="${esc(g.id)}"><span class="cre"><b>${esc(g.concepto || g.categoria)}</b><small>${fecha(g.fecha)} · ${esc(g.categoria)} · ${esc(g.finca ? nomFinca(g.finca) : 'General')}${g.cantidad ? ' · ' + esc(g.cantidad) : ''}${fotosDe(g.id).length ? ' · con foto' : ''}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay gastos en esta selección.</div>'}`;
 };
-V.ajustes = () => `<h2 style="margin-top:0">Google Drive</h2>
-  ${GOOGLE_CLIENT_ID ? `<p>${ls.get('conectado') ? `Conectado. Última copia: ${ls.get('ultima') ? new Date(+ls.get('ultima')).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'todavía ninguna'}.` : 'Conecta tu cuenta para ver lo mismo en el iPhone y en el ordenador.'}</p>
-  <p class="suave">Todo va a una carpeta «Mi Olivar» de tu Drive. La app solo puede ver los archivos que crea ella. Google pide volver a entrar cada cierto tiempo: basta con pulsar el botón de arriba.</p>
-  <div class="fila"><button class="pri" data-act="sync">${ls.get('conectado') ? 'Sincronizar ahora' : 'Conectar con Google Drive'}</button>${ls.get('conectado') ? '<button data-act="desconectar">Desconectar</button>' : ''}</div>`
-    : '<p class="vacio">Google Drive todavía no está activado en esta instalación. Los datos se guardan solo en este dispositivo.</p>'}
+V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 style="margin-top:0">Tu nube</h2>
+  ${m ? `<p>${NOMBRE_NUBE[m]}. Última copia: ${u ? new Date(+u).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : 'todavía ninguna'}.</p>
+  <p class="suave">Todo va a una carpeta «Mi Olivar» de tu cuenta. La app solo puede ver los archivos que crea ella.${enAndroid() || enPC() ? '' : ' De vez en cuando hay que volver a entrar: basta con pulsar el botón de arriba.'}</p>
+  <div class="fila"><button class="pri" data-act="sync">Sincronizar ahora</button><button data-act="desconectar">Desconectar</button></div>`
+    : nubesActivas().length ? botonesNube() : '<p class="vacio">La nube todavía no está activada en esta versión. Los datos se guardan solo en este dispositivo.</p>'}
   <h2>Campaña</h2><label>La campaña empieza en<select data-camp>${opciones(['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map((m, i) => [String(i + 1), m]), String(inicioCampana()))}</select></label>
   <h2>Copia de seguridad</h2><p class="suave">Descarga fincas, árboles, problemas y gastos en un archivo. Las fotos no van dentro.</p>
   <div class="fila"><button data-act="exportar">Descargar copia</button><button data-act="importar">Recuperar copia</button></div>
-  <h2>Poner la app en el móvil</h2>
+  ${enAndroid() || enPC() ? '' : `<h2>Instalar la app</h2>
   <p><b>iPhone:</b> ábrela en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Hazlo antes de meter datos: Safari y la app instalada guardan por separado.</p>
-  <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>
+  <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
+  <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.0</p>`;
+  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.1</p>`; };
 
 /* ===== Mapa ===== */
+let sinCopia = false;
+const Teselas = L.TileLayer.extend({
+  createTile(c, listo) {
+    const i = document.createElement('img'), u = this.getTileUrl(c); i.alt = '';
+    i.onload = () => { if (i.src.startsWith('blob:')) URL.revokeObjectURL(i.src); listo(null, i); }; i.onerror = () => listo(new Error('mapa'), i);
+    tesela(u).then(b => { i.src = b ? URL.createObjectURL(b) : u; }, () => { i.src = u; }); return i;
+  }
+});
+// Las zonas ya vistas quedan guardadas para el campo sin cobertura.
+async function tesela(u) {
+  if (sinCopia || !window.caches) return null;
+  const c = await caches.open('teselas-v1'), hay = await c.match(u); if (hay) return hay.blob();
+  try {
+    const r = await fetch(u); if (!r.ok) return null;
+    await c.put(u, r.clone());
+    if (Math.random() < .02) c.keys().then(k => k.slice(0, Math.max(0, k.length - 1500)).forEach(x => c.delete(x)));
+    return r.blob();
+  } catch { if (navigator.onLine) sinCopia = true; return null; }
+}
 function capas(m) {
-  const w = (cap, capa, fmt) => L.tileLayer(`https://www.ign.es/wmts/${cap}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${capa}&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`, { maxNativeZoom: 19, maxZoom: 21, attribution: '© IGN España' });
+  const w = (cap, capa, fmt) => new Teselas(`https://www.ign.es/wmts/${cap}?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${capa}&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=${fmt}`, { maxNativeZoom: 19, maxZoom: 21, attribution: '© IGN España' });
   const foto = w('pnoa-ma', 'OI.OrthoimageCoverage', 'image/jpeg').addTo(m);
   L.control.layers({ 'Foto aérea': foto, 'Callejero': w('ign-base', 'IGNBaseTodo', 'image/jpeg') }, null, { position: 'topright' }).addTo(m);
 }
 const circulo = a => L.circleMarker([a.lat, a.lng], { radius: a.estado === 'sano' ? 7 : 11, color: '#fff', weight: 2, fillColor: (ESTADOS[a.estado] || ESTADOS.sano)[1], fillOpacity: 1 });
 const yo = p => L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1 });
-V.mapa = () => `<div class="barmapa"><select data-filtro="finca" aria-label="Finca">${opFincas(filtro.finca, 'Todas las fincas')}</select><select data-filtro="estado" aria-label="Estado">${selEstado()}</select><button data-act="yo">Dónde estoy</button></div><div id="mapa"></div>`;
+V.mapa = () => `<div class="barmapa"><select data-filtro="finca" aria-label="Finca">${opFincas(filtro.finca, 'Todas las fincas')}</select><select data-filtro="estado" aria-label="Estado">${selEstado()}</select></div><div id="mapa"></div><button class="pri flota" data-act="yo">Dónde estoy</button>`;
 let mapa, grupoM, vistaM;
 function montaMapa() {
   mapa = L.map('mapa', { preferCanvas: true }); capas(mapa); grupoM = L.layerGroup().addTo(mapa);
@@ -317,7 +339,7 @@ function fArbol(id, sitio) {
       const c = coords(d.sitio); if (d.sitio.trim() && !c) { aviso('Las coordenadas no son válidas. Ejemplo: 37.123456, -3.654321', 6000); return false; }
       const igual = c && situado(a) && metros(a, c) < .5;
       const r = await guarda('arboles', { ...a, finca: d.finca, fila: d.fila.trim(), numero: d.numero.trim(), especie: d.especie.trim(), variedad: d.variedad.trim(), plantado: d.plantado, estado: d.estado, notas: d.notas.trim(), lat: c?.lat ?? null, lng: c?.lng ?? null, precision: +form.dataset.precision || (igual ? a.precision : null) });
-      await guardaFotos(form.fotos, r.id, nomFinca(r.finca) + ' ' + nomArbol(r));
+      await guardaFotos(form, r.id, nomFinca(r.finca) + ' ' + nomArbol(r));
     });
 }
 const camposInc = i => `<label>Qué le pasa<select name="tipo">${opciones(PROBLEMAS, i.tipo || PROBLEMAS[0])}</select></label><label>Detalles<textarea name="descripcion" placeholder="Qué se ve, en qué parte del árbol…">${esc(i.descripcion)}</textarea></label>`;
@@ -328,7 +350,7 @@ function fIncidencia(id, arbol) {
   ${campoFotos('Añadir fotos')}${pie(i.id, 'borrainc')}</form>`, async (d, form) => {
     const r = await guarda('incidencias', { ...i, tipo: d.tipo, descripcion: d.descripcion.trim(), remedio: d.remedio.trim(), fecha: d.fecha });
     if (!i.id) await guarda('arboles', { ...uno('arboles', arbol), estado: estadoPor(d.tipo, a.estado) });
-    await guardaFotos(form.fotos, r.id, nomArbol(a) + ' ' + d.tipo);
+    await guardaFotos(form, r.id, nomArbol(a) + ' ' + d.tipo);
   });
 }
 // El botón rojo: GPS + problema + foto en una sola pantalla.
@@ -345,7 +367,7 @@ function fProblema() {
       const estado = estadoPor(d.tipo, a?.estado);
       a = await guarda('arboles', a ? { ...a, estado } : { finca: d.finca, fila: d.fila.trim(), numero: d.numero.trim(), especie: 'Olivo', estado, lat: c.lat, lng: c.lng, precision: c.precision || null });
       const i = await guarda('incidencias', { arbol: a.id, tipo: d.tipo, descripcion: d.descripcion.trim(), fecha: hoy() });
-      await guardaFotos(form.fotos, i.id, nomArbol(a) + ' ' + d.tipo);
+      await guardaFotos(form, i.id, nomArbol(a) + ' ' + d.tipo);
       aviso('Guardado. Lo tienes en «Pendientes» y en el mapa.');
     });
   situar(p => { pos = p; const g = $('#gps'); if (g) g.textContent = `Afinando… margen de ${p.precision} m`; }).then(p => {
@@ -364,13 +386,14 @@ function fGasto(id) {
     async (d, form) => {
       const n = numero(d.importe); if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
       const r = await guarda('gastos', { ...g, importe: Math.round(n * 100) / 100, fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca });
-      await guardaFotos(form.fotos, r.id, 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria));
+      await guardaFotos(form, r.id, 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria));
     });
 }
 
 /* ===== Acciones ===== */
 const borraFotos = async de => { for (const f of fotosDe(de)) { await borra('fotos', f.id); await quitaBlob(f.id); } };
 function descarga(nombre, texto, tipo) {
+  if (enAndroid()) return comparteAndroid(nombre, new Blob([texto], { type: tipo }));
   const u = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement('a');
   a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
@@ -408,7 +431,7 @@ const A = {
   },
   async borragasto(d) { if (confirm('¿Borrar este gasto?')) { await borraFotos(d.id); await borra('gastos', d.id); cierra(); pinta(); } },
   async verfoto(d) {
-    const b = await blobFoto(d.id).catch(() => null); if (!b) return aviso('Esta foto está en Drive. Conéctate y pulsa el botón de arriba para verla.', 6000);
+    const b = await blobFoto(d.id).catch(() => null); if (!b) return aviso('Esta foto está en la nube. Conéctate y pulsa el botón de arriba para verla.', 6000);
     const u = URL.createObjectURL(b); abre(`<img class="grande" alt="Foto" src="${u}"><div class="pie"><button class="mal" data-act="borrafoto" data-id="${esc(d.id)}">Borrar foto</button><button class="pri" data-act="cerrar">Cerrar</button></div>`);
   },
   async borrafoto(d) { if (confirm('¿Borrar esta foto?')) { await borra('fotos', d.id); await quitaBlob(d.id); cierra(); pinta(); } },
@@ -424,8 +447,16 @@ const A = {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
     i.onchange = async () => { try { const n = await mezcla(JSON.parse(await i.files[0].text())); if (n) marcaPendiente(); pinta(); aviso(n ? `Recuperados ${n} apuntes.` : 'La copia no traía nada más nuevo que lo que ya tienes.'); } catch { aviso('Ese archivo no es una copia de Mi Olivar.', 6000); } }; i.click();
   },
-  sync: () => token() ? sincroniza(true) : conecta(),
-  desconectar() { ls.set('token', null); ls.set('caduca', null); ls.set('conectado', null); aviso('Desconectado. Los datos siguen en este dispositivo.'); estadoNube(); pinta(); }
+  sync() {
+    if (modoNube()) return sincroniza(true); const l = nubesActivas();
+    if (!l.length) return aviso('La nube aún no está activada en esta versión. Los datos se guardan en este dispositivo.', 5000);
+    abre(`<h2>¿Dónde quieres guardar tus datos?</h2>${botonesNube()}<div class="pie"><button data-act="cerrar">Ahora no</button></div>`);
+  },
+  async elige(d) {
+    if (!navigator.onLine) return aviso('Hace falta internet para conectar la cuenta.');
+    if (dlg.open) cierra(); ['token', 'caduca', 'refresco', 'cuenta', 'ultima'].forEach(k => ls.set(k, null)); ls.set('modo', d.m); ls.set('pend', Date.now()); await sincroniza(true);
+  },
+  desconectar() { ['token', 'caduca', 'refresco', 'cuenta', 'ultima', 'modo'].forEach(k => ls.set(k, null)); faltaPermiso = false; aviso('Desconectado. Los datos siguen en este dispositivo.'); estadoNube(); pinta(); }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; e.preventDefault();
@@ -439,39 +470,9 @@ document.addEventListener('change', e => {
   else if ('cual' in t.dataset) $('#nuevo').hidden = !!t.value;
 });
 
-/* ===== Google Drive ===== */
-const API = 'https://www.googleapis.com/drive/v3/files', SUBE = 'https://www.googleapis.com/upload/drive/v3/files';
-let ocupado = false, tSync;
-const token = () => +ls.get('caduca') > Date.now() + 60000 ? ls.get('token') : null;
-const aquiURL = () => location.origin + location.pathname.replace(/index\.html$/, '');
+/* ===== Sincronización (nube.js pone Google Drive u OneDrive) ===== */
+let ocupado = false, faltaPermiso = false, tSync;
 const paquete = () => ({ app: 'mi-olivar', version: 1, ...Object.fromEntries(TABLAS.map(t => [t, [...S[t].values()]])) });
-function conecta() {
-  if (!GOOGLE_CLIENT_ID) return aviso('Google Drive aún no está activado. Los datos se guardan en este dispositivo.', 5000);
-  if (!navigator.onLine) return aviso('Sin internet. Todo queda guardado aquí hasta que vuelva.', 5000);
-  const st = nid(); ls.set('estado', st); ls.set('volver', location.hash);
-  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: aquiURL(), response_type: 'token', scope: 'https://www.googleapis.com/auth/drive.file', state: st, include_granted_scopes: 'true' });
-}
-function vuelveDeGoogle() {
-  const h = new URLSearchParams(location.hash.slice(1)); if (!h.has('state')) return;
-  const bien = h.get('state') === ls.get('estado'); ls.set('estado', null);
-  history.replaceState(null, '', aquiURL() + (ls.get('volver') || '')); ls.set('volver', null);
-  if (bien && h.get('access_token')) {
-    if (!(h.get('scope') || '').includes('drive.file')) return setTimeout(() => aviso('Falta dar permiso para Google Drive. Conecta otra vez y marca la casilla.', 8000));
-    ls.set('token', h.get('access_token')); ls.set('caduca', Date.now() + (+h.get('expires_in') || 3600) * 1000); ls.set('conectado', '1');
-  } else setTimeout(() => aviso('No se ha completado la conexión con Google.', 6000));
-}
-async function drive(url, op = {}) {
-  const r = await fetch(url, { ...op, headers: { ...op.headers, Authorization: 'Bearer ' + token() } });
-  if (r.status === 401) { ls.set('token', null); ls.set('caduca', null); }
-  if (!r.ok) throw Object.assign(new Error('Drive ' + r.status), { status: r.status });
-  return r;
-}
-const busca = async q => (await (await drive(API + '?' + new URLSearchParams({ q: q + ' and trashed=false', fields: 'files(id)', orderBy: 'createdTime', spaces: 'drive', pageSize: '100' }))).json()).files;
-async function sube(meta, cuerpo, id) {
-  const lim = 'olivar' + nid();
-  const b = new Blob([`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${lim}\r\nContent-Type: ${cuerpo.type}\r\n\r\n`, cuerpo, `\r\n--${lim}--`]);
-  return (await (await drive(`${SUBE}${id ? '/' + id : ''}?uploadType=multipart&fields=id`, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + lim }, body: b })).json()).id;
-}
 // Por cada apunte gana la versión modificada más tarde.
 async function mezcla(p) {
   if (p?.app !== 'mi-olivar') throw new Error('formato'); let n = 0;
@@ -484,42 +485,41 @@ async function mezcla(p) {
   return n;
 }
 async function sincroniza(manual) {
-  if (ocupado) return; if (!navigator.onLine) { if (manual) aviso('Sin internet. Todo queda guardado aquí.'); return estadoNube(); }
-  if (!token()) return estadoNube();
-  ocupado = true; estadoNube(); const n0 = nCambios; let cambios = 0;
+  const m = modoNube(); if (ocupado || !m) return;
+  if (!navigator.onLine) { if (manual) aviso('Sin internet. Todo queda guardado aquí.'); return estadoNube(); }
+  ocupado = true; estadoNube(); const n0 = nCambios, N = nube(); let cambios = 0;
   try {
-    const carpeta = (await busca("name='Mi Olivar' and mimeType='application/vnd.google-apps.folder'"))[0]?.id
-      || (await (await drive(API + '?fields=id', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Mi Olivar', mimeType: 'application/vnd.google-apps.folder' }) })).json()).id;
-    const datos = await busca(`name='datos.json' and '${carpeta}' in parents`);
-    for (const d of datos) cambios += await mezcla(await (await drive(`${API}/${d.id}?alt=media`)).json());
-    for (const f of [...S.fotos.values()]) {
-      if (f.borrado) {
-        if (f.drive && !f.quitada) { try { await drive(`${API}/${f.drive}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"trashed":true}' }); } catch (e) { if (e.status !== 404) throw e; } await guarda('fotos', { ...f, quitada: true }, true); }
-      } else if (!f.drive) {
-        const b = await leeBlob(f.id); if (!b) continue;
-        const id = await sube({ name: `${f.fecha} ${f.nombre || 'Foto'}.jpg`.replace(/[\\/:*?"<>|]/g, '-'), parents: [carpeta] }, b);
-        const ahora = S.fotos.get(f.id); await guarda('fotos', { ...ahora, drive: id }, true);
+    faltaPermiso = !await permiso(manual);
+    if (!faltaPermiso) {
+      for (const d of await N.datos()) cambios += await mezcla(d);
+      for (const f of [...S.fotos.values()]) {
+        if (f.borrado) { if (f[m] && !f.quitada) { await N.quita(f[m]); await guarda('fotos', { ...f, quitada: true }, true); } }
+        else if (!f[m]) {
+          const b = await leeBlob(f.id); if (!b) continue;
+          const id = await N.foto(`${f.fecha} ${f.nombre || 'Foto'} ${f.id.slice(-6)}.jpg`.replace(/[\\/:*?"<>|#%]/g, '-'), b);
+          await guarda('fotos', { ...S.fotos.get(f.id), [m]: id }, true);
+        }
       }
+      await N.guarda(new Blob([JSON.stringify(paquete())], { type: 'application/json' }));
+      ls.set('ultima', Date.now()); if (nCambios === n0) ls.set('pend', null);
+      // Deja en el móvil las fotos de los problemas abiertos, para verlas sin cobertura.
+      const ab = new Set(vivos('incidencias').filter(i => !i.resuelta).map(i => i.id));
+      for (const f of vivos('fotos').filter(f => ab.has(f.de)).slice(-40)) await blobFoto(f.id).catch(() => { });
+      if (manual) aviso('Todo guardado en ' + NOMBRE_NUBE[m] + '.');
     }
-    const json = new Blob([JSON.stringify(paquete())], { type: 'application/json' });
-    if (datos.length) await sube({}, json, datos[0].id); else await sube({ name: 'datos.json', parents: [carpeta] }, json);
-    ls.set('ultima', Date.now()); if (nCambios === n0) ls.set('pend', null);
-    // Deja en el móvil las fotos de los problemas abiertos, para verlas sin cobertura.
-    const ab = new Set(vivos('incidencias').filter(i => !i.resuelta).map(i => i.id));
-    for (const f of vivos('fotos').filter(f => ab.has(f.de) && f.drive).slice(-40)) await blobFoto(f.id).catch(() => { });
-    if (manual) aviso('Todo sincronizado con Google Drive.');
   } catch (e) {
-    console.error(e);
-    if (manual || !token()) aviso(e.status === 401 ? 'Google pide entrar otra vez. Pulsa el botón de arriba.' : e.status === 403 ? 'Google Drive no lo permite. Mira si la API de Drive está activada o si queda espacio.' : 'No se ha podido sincronizar. Los datos siguen guardados aquí.', 7000);
+    console.error(e); if (e.status === 401) faltaPermiso = true;
+    if (!ls.get('ultima') && !tokenGuardado()) ls.set('modo', null);
+    if (manual) aviso(e.status === 401 ? 'Hay que volver a entrar en la cuenta. Pulsa el botón de arriba.' : e.status === 403 || e.status === 507 ? 'La nube no lo permite. Mira si queda espacio en la cuenta.' : !e.status ? 'No se ha podido conectar. Los datos siguen guardados aquí.' : 'No se ha podido sincronizar. Los datos siguen guardados aquí.', 7000);
   }
-  ocupado = false; estadoNube(); if (!dlg.open && (cambios || ruta()[0] === 'ajustes') && !['mapa', 'ir'].includes(ruta()[0])) pinta();
+  ocupado = false; estadoNube(); if (!dlg.open && (cambios || ['ajustes', 'inicio'].includes(ruta()[0])) && !['mapa', 'ir'].includes(ruta()[0])) pinta();
 }
-function programaSync() { clearTimeout(tSync); tSync = setTimeout(() => { if (ocupado) programaSync(); else if (token() && ls.get('pend')) sincroniza(); }, 4000); }
+function programaSync() { clearTimeout(tSync); tSync = setTimeout(() => { if (ocupado) programaSync(); else if (ls.get('pend')) sincroniza(); }, 4000); }
 function marcaPendiente() { nCambios++; ls.set('pend', Date.now()); estadoNube(); programaSync(); }
 function estadoNube() {
-  const b = $('#nube'), p = ls.get('pend');
-  b.textContent = ocupado ? 'Sincronizando…' : !GOOGLE_CLIENT_ID ? 'Solo aquí' : !ls.get('conectado') ? 'Conectar Drive' : !token() ? (p ? 'Subir cambios' : 'Actualizar') : p ? 'Pendiente' : 'Al día';
-  b.classList.toggle('pend', !ocupado && !!GOOGLE_CLIENT_ID && !!ls.get('conectado') && !!p);
+  const b = $('#nube'), p = ls.get('pend'), m = modoNube();
+  b.textContent = ocupado ? 'Sincronizando…' : m ? (faltaPermiso ? (p ? 'Subir cambios' : 'Actualizar') : p ? 'Pendiente' : 'Al día') : nubesActivas().length ? 'Conectar nube' : 'Solo aquí';
+  b.classList.toggle('pend', !ocupado && !!m && !!p);
 }
 
 /* ===== Arranque ===== */
@@ -528,9 +528,9 @@ function estadoNube() {
     db = await abrirDB(); db.onversionchange = () => db.close();
     for (const t of TABLAS) (await pide(tabla(t).getAll())).forEach(r => S[t].set(r.id, r));
   } catch (e) { console.error(e); $('#vista').innerHTML = '<div class="vacio">Este navegador no deja guardar datos. Sal del modo privado y vuelve a abrir la app.</div>'; return; }
-  vuelveDeGoogle(); addEventListener('hashchange', () => { if (dlg.open) cierra(); pinta(true); });
+  await vuelveDeLaNube(); addEventListener('hashchange', () => { if (dlg.open) cierra(); pinta(true); });
   pinta(true); estadoNube(); navigator.storage?.persist?.();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.error);
+  if ('serviceWorker' in navigator && !enAndroid() && !enPC()) navigator.serviceWorker.register('sw.js').catch(console.error);
   addEventListener('online', () => sincroniza()); document.addEventListener('visibilitychange', () => { if (!document.hidden) { estadoNube(); sincroniza(); } });
   sincroniza();
 })();
