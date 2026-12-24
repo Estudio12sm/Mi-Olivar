@@ -130,6 +130,11 @@ const Drive = {
   carpeta: null, archivo: null,
   async busca(q) { return (await (await pideNube(GF + '?' + new URLSearchParams({ q: q + ' and trashed=false', fields: 'files(id)', orderBy: 'createdTime', spaces: 'drive', pageSize: '100' }))).json()).files; },
   async sube(meta, cuerpo, id) {
+    if (cuerpo.size > 4.5e6) {   // Google pide otro sistema de subida a partir de 5 MB
+      const r = await pideNube(`${GS}${id ? '/' + id : ''}?uploadType=resumable&fields=id`, { method: id ? 'PATCH' : 'POST', headers: { ...JS, 'X-Upload-Content-Type': cuerpo.type }, body: JSON.stringify(meta) });
+      const sitio = r.headers.get('Location'); if (!sitio) throw new Error('subida grande');
+      return (await (await pideNube(sitio, { method: 'PUT', headers: { 'Content-Type': cuerpo.type }, body: cuerpo })).json()).id;
+    }
     const lim = 'olivar' + nid();
     const b = new Blob([`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${lim}\r\nContent-Type: ${cuerpo.type}\r\n\r\n`, cuerpo, `\r\n--${lim}--`]);
     return (await (await pideNube(`${GS}${id ? '/' + id : ''}?uploadType=multipart&fields=id`, { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + lim }, body: b })).json()).id;
