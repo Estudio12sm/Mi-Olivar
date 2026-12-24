@@ -139,13 +139,13 @@ const esMal = a => est(a.estado).mal;
 const iconoOk = t => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(t?.icono) ? t.icono : '';
 const iconoTipo = (c, n) => { const i = iconoOk(tipos(c).find(t => t.nombre === n)); return i ? `<img class="ico" alt="" src="${i}">` : ''; };
 const valorTipo = (c, t) => c === 'estado' ? claveEst(t) : t.nombre;
-async function hazIcono(file) {
+async function hazIcono(file, L = 128) {
   const u = URL.createObjectURL(file);
   try {
     const i = new Image(); i.src = u; await i.decode();
-    const l = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 128;
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128);
-    x.drawImage(i, (i.naturalWidth - l) / 2, (i.naturalHeight - l) / 2, l, l, 0, 0, 128, 128); return c.toDataURL('image/jpeg', .8);
+    const l = Math.min(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas'); c.width = c.height = L;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, L, L);
+    x.drawImage(i, (i.naturalWidth - l) / 2, (i.naturalHeight - l) / 2, l, l, 0, 0, L, L); return c.toDataURL('image/jpeg', .8);
   } finally { URL.revokeObjectURL(u); }
 }
 const cuantos = (c, n) => `${n} ${CLASES[c].uso[n === 1 ? 0 : 1]}`;
@@ -310,7 +310,7 @@ V.ayuda = () => `<h2 style="margin-top:0">Para empezar</h2>
   <h2>Un árbol está mal</h2><p>1. Ponte junto al tronco y pulsa el <b>botón rojo</b> de Inicio.</p><p>2. Espera unos segundos a que afine el GPS.</p><p>3. Elige qué le pasa, haz la foto y guarda. Si sabes la fila y el número, ponlos: el GPS puede fallar unos metros.</p>
   <h2>Volver a ese árbol</h2><p>Ábrelo en «Pendientes de mirar» y pulsa <b>«Llévame hasta él»</b>. Verás los metros y la dirección. Cuando lo arregles, pulsa «Marcar resuelto».</p>
   <h2>Gastos y facturas</h2><p>En <b>Gastos</b>, pulsa «Apuntar gasto» y añade la factura en foto o PDF. «Pasar a Excel» descarga lo que tengas filtrado.</p>
-  <h2>Poner tus nombres y fotos</h2><p>En <b>Ajustes</b>, «Nombres e iconos», puedes cambiar los estados del árbol y los tipos de gasto, problema y documento: renombrar, crear, borrar y ponerles una foto.</p>
+  <h2>Poner tus nombres y fotos</h2><p>En <b>Ajustes</b>, «Nombres e iconos», puedes cambiar los estados del árbol y los tipos de gasto, problema y documento: renombrar, crear, borrar y ponerles una foto. En «Icono de la app» cambias el dibujo de Mi Olivar por otro o por una foto tuya.</p>
   <h2>Sin cobertura</h2><p>Todo se guarda en el móvil y se sube cuando abras la app con internet. El mapa enseña sin cobertura solo las zonas que ya hayas visto: ábrelo antes en casa.</p>
   <h2>El botón de arriba</h2><p><b>Al día:</b> todo está en tu nube. <b>Pendiente</b> o <b>Subir cambios:</b> falta subir algo, púlsalo con internet. <b>Solo aquí:</b> los datos están únicamente en este aparato.</p>`;
 V.tipos = c => {
@@ -324,6 +324,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <div class="fila"><button class="pri" data-act="sync">Sincronizar ahora</button><button data-act="desconectar">Desconectar</button></div>`
     : nubesActivas().length ? botonesNube() : '<p class="vacio">La nube todavía no está activada en esta versión. Los datos se guardan solo en este dispositivo.</p>'}
   <h2>Campaña</h2><label>La campaña empieza en<select data-camp>${opciones(['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map((m, i) => [String(i + 1), m]), String(inicioCampana()))}</select></label>
+  <h2>Icono de la app</h2><div class="fila"><a class="btn" href="#/icono"><img class="ico" alt="" style="border-radius:10px;border:0;margin-right:10px" src="${iconoPropio() || 'icons/icon-192.png'}">Cambiar el icono</a></div>
   <h2>Nombres e iconos</h2><p class="suave">Cambia los nombres, crea los tuyos y ponles una foto.</p><div class="fila"><a class="btn" href="#/tipos/estado">Estados del árbol</a><a class="btn" href="#/tipos/gasto">Tipos de gasto</a><a class="btn" href="#/tipos/problema">Tipos de problema</a><a class="btn" href="#/tipos/documento">Tipos de documento</a></div>
   <h2>Copia de seguridad</h2><p class="suave">Descarga fincas, árboles, problemas y gastos en un archivo. Las fotos y los documentos no van dentro: esos están en tu nube.</p>
   <div class="fila"><button data-act="exportar">Descargar copia</button><button data-act="importar">Recuperar copia</button></div>
@@ -332,7 +333,43 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.4</p>`; };
+  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.5</p>`; };
+
+/* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
+const DIBUJOS = {
+  Aceitunas: ['#e9edd8', '<path d="M14 82Q48 60 84 18" stroke="#6b4a26" stroke-width="4" fill="none"/><g fill="#7c9a4d"><ellipse cx="34" cy="50" rx="6" ry="18" transform="rotate(-20 34 50)"/><ellipse cx="54" cy="32" rx="6" ry="18" transform="rotate(-10 54 32)"/><ellipse cx="78" cy="42" rx="6" ry="17" transform="rotate(75 78 42)"/></g><g fill="#3f4f1c"><ellipse cx="50" cy="72" rx="12" ry="16"/><ellipse cx="72" cy="66" rx="11" ry="15"/></g><g fill="#fff" opacity=".45"><ellipse cx="46" cy="66" rx="3" ry="5"/><ellipse cx="68" cy="61" rx="3" ry="5"/></g>'],
+  Tractor: ['#f3c14b', '<path d="M20 48h22V26h24l8 24h12v18H20z" fill="#b3261e"/><path d="M48 32h14l5 16H48z" fill="#dff1f8"/><path d="M28 48V34" stroke="#333" stroke-width="5"/><circle cx="68" cy="68" r="18" fill="#2b2b2b"/><circle cx="68" cy="68" r="8" fill="#f3c14b"/><circle cx="30" cy="74" r="12" fill="#2b2b2b"/><circle cx="30" cy="74" r="5" fill="#f3c14b"/>'],
+  Aceite: ['#3d4f1f', '<path d="M50 14C62 34 76 46 76 62a26 26 0 0 1-52 0c0-16 14-28 26-48z" fill="#e8c23a"/><path d="M36 62a14 14 0 0 0 14 14" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>'],
+  Campo: ['#9fd0ee', '<circle cx="72" cy="28" r="12" fill="#ffd34d"/><path d="M0 60Q30 40 60 56T100 52V100H0z" fill="#86a550"/><path d="M0 76Q40 60 100 74V100H0z" fill="#5c7a2e"/><g fill="#3d4f1f"><circle cx="24" cy="66" r="9"/><circle cx="48" cy="72" r="10"/><circle cx="76" cy="68" r="9"/></g><path d="M24 74v8M48 80v9M76 76v8" stroke="#6b4a26" stroke-width="4"/>'],
+  Pino: ['#dfe9f1', '<path d="M46 72h8v18h-8z" fill="#6b4a26"/><path d="M50 10L70 40H30zM50 26L76 58H24zM50 44L82 76H18z" fill="#2f6b3c"/>'],
+  Hoja: ['#5f8f2f', '<path d="M20 80C16 40 44 16 84 16 84 56 60 84 20 80z" fill="#eef5dc"/><path d="M20 82Q46 56 70 32" stroke="#5f8f2f" stroke-width="4" fill="none"/>']
+};
+const svgDibujo = n => { const [f, d] = DIBUJOS[n]; return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256"><rect width="100" height="100" fill="${f}"/>${d}</svg>`; };
+const iconoPropio = () => iconoOk(uno('tipos', 'app-icono'));
+const enIPhone = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const yaInstalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function ponIcono() {
+  const i = iconoPropio(), f = 'icons/icon-192.png';
+  $('#logo').src = i || f;
+  const cambia = (rel, u) => { const l = document.querySelector(`link[rel="${rel}"]`); if (l.getAttribute('href') !== u) l.href = u; };
+  cambia('icon', i || f); cambia('apple-touch-icon', i || 'icons/icon-180.png');   // el iPhone lo coge al «Añadir a pantalla de inicio»
+  if (enPC() && (i || icoVentana)) iconoVentana(i || f).catch(console.error);
+}
+let icoVentana = '';
+async function iconoVentana(u) {
+  if (icoVentana === u) return; icoVentana = u;
+  const i = new Image(); i.src = u; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'); x.drawImage(i, 0, 0, 64, 64);
+  const T = window.__TAURI__; await T.window.getCurrentWindow().setIcon(await T.image.Image.new(new Uint8Array(x.getImageData(0, 0, 64, 64).data.buffer), 64, 64));
+}
+V.icono = () => { const i = iconoPropio(); return `<div class="conico"><img class="appico" alt="Icono actual" src="${i || 'icons/icon-192.png'}"><p class="suave" style="margin:0">Este es el icono de la app ahora. Al cambiarlo, cambia en todos tus aparatos conectados a la misma nube.</p></div>
+  <h2>Elige uno</h2><div class="galeria"><button data-act="icono" data-n="" aria-label="El de siempre"><img alt="" src="icons/icon-192.png">Olivo</button>${Object.keys(DIBUJOS).map(n => `<button data-act="icono" data-n="${n}">${svgDibujo(n)}${n}</button>`).join('')}</div>
+  <h2>O pon una foto tuya</h2>${enAndroid() ? '<label>Hacer una foto<input type="file" data-icono accept="image/*" capture="environment"></label>' : ''}<label>Elegir una foto<input type="file" data-icono accept="image/*"></label><p class="suave" style="margin-top:8px">Se usa el centro de la foto, en cuadrado.</p>
+  <h2>En la pantalla del aparato</h2>${enAndroid() ? `<p>Android no deja cambiar el icono de una app ya instalada, pero puedes poner otro con el tuyo que abre lo mismo.</p><div class="fila"><button class="pri" data-act="iconopantalla">Poner en la pantalla de inicio</button></div><p class="suave">Si no aparece, da permiso en Ajustes del móvil, Aplicaciones, Mi Olivar, «Accesos directos en la pantalla de inicio». El icono de siempre lo puedes quitar de la pantalla, pero no desinstales la app.</p>`
+    : enPC() ? '<p>Cambia en la ventana y en la barra de tareas mientras la app está abierta. El del escritorio lo cambia Windows: botón derecho, Propiedades, «Cambiar icono».</p>'
+    : enIPhone() ? (yaInstalada() ? '<p>El iPhone coge el icono al instalar la app. Para cambiarlo hay que quitarla y volver a añadirla, y <b>se borran los datos de este iPhone</b>: hazlo solo si arriba pone «Al día».</p><p>Abre la dirección en Safari, elige allí el icono en Ajustes y pulsa Compartir, «Añadir a pantalla de inicio».</p>' : '<p>Elige aquí el icono y después pulsa Compartir, «Añadir a pantalla de inicio». El iPhone cogerá el que esté puesto en ese momento.</p>')
+    : '<p>En el ordenador cambia dentro de la app y en la pestaña. El de la app instalada lo pone el navegador.</p>'}`; };
+async function guardaIcono(icono) { await guarda('tipos', { ...(S.tipos.get('app-icono') || {}), id: 'app-icono', clase: 'app', nombre: 'Icono de la app', icono }); ponIcono(); pinta(); aviso(icono ? 'Icono cambiado.' : 'Vuelve el icono de siempre.'); }
 
 /* ===== Mapa ===== */
 let sinCopia = false;
@@ -401,7 +438,7 @@ function montaGuia(id) {
 }
 
 /* ===== Navegación ===== */
-const TIT = { inicio: 'Mi Olivar', mapa: 'Mapa', arboles: 'Fincas y árboles', gastos: 'Gastos', ajustes: 'Ajustes', documentos: 'Documentos', ayuda: 'Cómo se usa', ir: 'Ir al árbol' };
+const TIT = { inicio: 'Mi Olivar', mapa: 'Mapa', arboles: 'Fincas y árboles', gastos: 'Gastos', ajustes: 'Ajustes', documentos: 'Documentos', ayuda: 'Cómo se usa', icono: 'Icono de la app', ir: 'Ir al árbol' };
 function ruta() { const [, v, id] = location.hash.split('/'); return [V[v] ? v : 'inicio', id ? decodeURIComponent(id) : '']; }
 function pinta(arriba) {
   const [v, id] = ruta(), m = $('#vista');
@@ -409,11 +446,11 @@ function pinta(arriba) {
   m.className = v === 'mapa' || v === 'ir' ? 'lleno' : '';
   m.innerHTML = V[v](id);
   $('#titulo').textContent = v === 'arbol' ? (uno('arboles', id) ? nomArbol(uno('arboles', id)) : 'Árbol') : v === 'tipos' ? CLASES[id]?.titulo || 'Tipos' : TIT[v];
-  const on = { arbol: 'arboles', ir: 'arboles', documentos: 'inicio', ayuda: 'inicio', tipos: id === 'gasto' ? 'gastos' : id === 'documento' ? 'inicio' : id === 'estado' ? 'arboles' : 'ajustes' }[v] || v;
+  const on = { arbol: 'arboles', ir: 'arboles', documentos: 'inicio', ayuda: 'inicio', icono: 'ajustes', tipos: id === 'gasto' ? 'gastos' : id === 'documento' ? 'inicio' : id === 'estado' ? 'arboles' : 'ajustes' }[v] || v;
   document.querySelectorAll('#nav a').forEach(a => { const s = a.hash === '#/' + on; a.classList.toggle('on', s); s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   if (v === 'mapa') montaMapa(); if (v === 'ir') montaGuia(id);
   if (arriba) scrollTo(0, 0);
-  pintaFotos();
+  ponIcono(); pintaFotos();
 }
 
 /* ===== Formularios ===== */
@@ -541,6 +578,11 @@ const A = {
     if (tipos(d.c).length === 1) return aviso('Tiene que quedar al menos uno.');
     if (confirm(`¿Borrar «${t.nombre}» de la lista?`)) { await guarda('tipos', { ...t, borrado: true }); cierra(); pinta(); }
   },
+  async icono(d) { return guardaIcono(d.n ? await hazIcono(new Blob([svgDibujo(d.n)], { type: 'image/svg+xml' }), 256) : ''); },
+  async iconopantalla() {
+    let i = iconoPropio(); if (!i) i = await hazIcono(await (await fetch('icons/icon-512.png')).blob(), 256);
+    try { await Capacitor.Plugins.IconoApp.poner({ nombre: 'Mi Olivar', imagen: i.split(',')[1] }); } catch { aviso('Tu móvil no ha dejado crear el icono. Mira el permiso de «Accesos directos».', 7000); }
+  },
   problema: () => fProblema(), finca: d => fFinca(d.id), arbol: d => fArbol(d.id, d.sitio), gasto: d => fGasto(d.id),
   incidencia: d => fIncidencia(d.id, d.arbol), cerrar: cierra,
   async aqui(d, b) {
@@ -624,6 +666,7 @@ document.addEventListener('change', e => {
   if (t.dataset.filtro) { filtro[t.dataset.filtro] = t.value; if (mapa) pintaMapa('nuevo'); else $('#larb').innerHTML = listaArboles(); }
   else if (t.dataset.fg) { fg[t.dataset.fg] = t.value; pinta(); }
   else if (t.dataset.fd) { fd[t.dataset.fd] = t.value; $('#ldoc').innerHTML = listaDocs(); }
+  else if ('icono' in t.dataset) { if (t.files[0]) hazIcono(t.files[0], 256).then(guardaIcono).catch(() => aviso('Esa foto no se puede usar. Prueba con otra.')); }
   else if ('camp' in t.dataset) { ls.set('mesCampana', t.value); fg.camp = null; }
   else if ('tipo' in t.dataset) { const n = t.form.querySelector('[data-nuevo]'); n.hidden = t.value !== '+'; if (!n.hidden) n.querySelector('input').focus(); }
   else if ('cual' in t.dataset) $('#nuevo').hidden = !!t.value;
