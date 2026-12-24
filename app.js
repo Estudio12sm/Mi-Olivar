@@ -336,10 +336,11 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.6</p>`; };
+  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.7</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
+  Olivo: ['#3d4f1f', '<path d="M47 48h6l2 32H45z" fill="#c9a36b"/><path d="M27 80h46" stroke="#c9a36b" stroke-width="3"/><g fill="#a9bf6a"><circle cx="50" cy="37" r="16"/><circle cx="36" cy="44" r="12"/><circle cx="64" cy="44" r="12"/><circle cx="42" cy="30" r="11"/><circle cx="58" cy="30" r="11"/></g><g fill="#2a3514"><ellipse cx="40" cy="40" rx="2.500" ry="3.500"/><ellipse cx="52" cy="32" rx="2.500" ry="3.500"/><ellipse cx="61" cy="42" rx="2.500" ry="3.500"/></g>'],
   Aceitunas: ['#e9edd8', '<path d="M14 82Q48 60 84 18" stroke="#6b4a26" stroke-width="4" fill="none"/><g fill="#7c9a4d"><ellipse cx="34" cy="50" rx="6" ry="18" transform="rotate(-20 34 50)"/><ellipse cx="54" cy="32" rx="6" ry="18" transform="rotate(-10 54 32)"/><ellipse cx="78" cy="42" rx="6" ry="17" transform="rotate(75 78 42)"/></g><g fill="#3f4f1c"><ellipse cx="50" cy="72" rx="12" ry="16"/><ellipse cx="72" cy="66" rx="11" ry="15"/></g><g fill="#fff" opacity=".45"><ellipse cx="46" cy="66" rx="3" ry="5"/><ellipse cx="68" cy="61" rx="3" ry="5"/></g>'],
   Tractor: ['#f3c14b', '<path d="M20 48h22V26h24l8 24h12v18H20z" fill="#b3261e"/><path d="M48 32h14l5 16H48z" fill="#dff1f8"/><path d="M28 48V34" stroke="#333" stroke-width="5"/><circle cx="68" cy="68" r="18" fill="#2b2b2b"/><circle cx="68" cy="68" r="8" fill="#f3c14b"/><circle cx="30" cy="74" r="12" fill="#2b2b2b"/><circle cx="30" cy="74" r="5" fill="#f3c14b"/>'],
   Aceite: ['#3d4f1f', '<path d="M50 14C62 34 76 46 76 62a26 26 0 0 1-52 0c0-16 14-28 26-48z" fill="#e8c23a"/><path d="M36 62a14 14 0 0 0 14 14" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".7"/>'],
@@ -367,9 +368,9 @@ async function iconoVentana(u) {
   const T = window.__TAURI__; await T.window.getCurrentWindow().setIcon(await T.image.Image.new(new Uint8Array(x.getImageData(0, 0, 64, 64).data.buffer), 64, 64));
 }
 V.icono = () => { const i = iconoPropio(); return `<div class="conico"><img class="appico" alt="Icono actual" src="${i || 'icons/icon-192.png'}"><p class="suave" style="margin:0">Este es el icono de la app ahora. Al cambiarlo, cambia en todos tus aparatos conectados a la misma nube.</p></div>
-  <h2>Elige uno</h2><div class="galeria"><button data-act="icono" data-n="" aria-label="El de siempre"><img alt="" src="icons/icon-192.png">Olivo</button>${Object.keys(DIBUJOS).map(n => `<button data-act="icono" data-n="${n}">${svgDibujo(n)}${n}</button>`).join('')}</div>
+  <h2>Elige uno</h2><div class="galeria"><button data-act="icono" data-n="" aria-label="El de siempre"><img alt="" src="icons/icon-192.png">El de serie</button>${Object.keys(DIBUJOS).map(n => `<button data-act="icono" data-n="${n}">${svgDibujo(n)}${n}</button>`).join('')}</div>
   <h2>O pon una foto tuya</h2>${enAndroid() ? '<label>Hacer una foto<input type="file" data-icono accept="image/*" capture="environment"></label>' : ''}<label>Elegir una foto<input type="file" data-icono accept="image/*"></label><p class="suave" style="margin-top:8px">Se usa el centro de la foto, en cuadrado.</p>
-  <h2>En la pantalla del aparato</h2>${enAndroid() ? `<p>1. Al elegir un icono, el móvil pregunta si lo pones en la pantalla: acepta.</p><p>2. Quita de la pantalla el icono antiguo, <b>sin desinstalar la app</b>.</p><p>3. Desde entonces, cada vez que lo cambies aquí cambiará también en la pantalla.</p><div class="fila"><button class="pri" data-act="iconopantalla">Poner en la pantalla de inicio</button></div><p class="suave">Si no aparece, da permiso en Ajustes del móvil, Aplicaciones, Mi Olivar, «Accesos directos en la pantalla de inicio».</p>`
+  <h2>En la pantalla del aparato</h2>${enAndroid() ? `<p>Al cambiarlo aquí cambia dentro de la app. El icono de la app en el móvil es siempre el de serie: Android no deja cambiarlo.</p><p>Si quieres, puedes añadir a la pantalla un <b>acceso directo</b> con tu imagen. Abre la misma app y cambia solo cuando cambies el icono aquí. Algunos móviles le ponen un marco blanco.</p><div class="fila"><button class="pri" data-act="iconopantalla">Añadir acceso directo</button></div><p class="suave"><b>No borres el icono de la app:</b> en muchos móviles, quitarlo de la pantalla la desinstala y se pierden los datos.</p><p class="suave">Si no aparece, da permiso en Ajustes del móvil, Aplicaciones, Mi Olivar, «Accesos directos en la pantalla de inicio».</p>`
     : enPC() ? '<p>Cambia en la ventana y en la barra de tareas mientras la app está abierta. El del escritorio lo cambia Windows: botón derecho, Propiedades, «Cambiar icono».</p>'
     : enIPhone() ? (yaInstalada() ? '<p>El iPhone coge el icono al instalar la app. Para cambiarlo hay que quitarla y volver a añadirla, y <b>se borran los datos de este iPhone</b>: hazlo solo si arriba pone «Al día».</p><p>Abre la dirección en Safari, elige allí el icono en Ajustes y pulsa Compartir, «Añadir a pantalla de inicio».</p>' : '<p>Elige aquí el icono y después pulsa Compartir, «Añadir a pantalla de inicio». El iPhone cogerá el que esté puesto en ese momento.</p>')
     : '<p>En el ordenador cambia dentro de la app y en la pestaña. El de la app instalada lo pone el navegador.</p>'}`; };
@@ -383,9 +384,9 @@ async function iconoAndroid(solo) {
 }
 async function guardaIcono(icono) {
   await guarda('tipos', { ...(S.tipos.get('app-icono') || {}), id: 'app-icono', clase: 'app', nombre: 'Icono de la app', icono });
-  let h = ''; if (enAndroid()) h = await iconoAndroid(!icono).catch(e => { console.error(e); return 'no'; });
+  let h = ''; if (enAndroid()) h = await iconoAndroid(true).catch(e => { console.error(e); return 'no'; });
   ponIcono(); pinta();
-  aviso(h === 'cambiado' ? 'Icono cambiado, también en la pantalla del móvil.' : h === 'pedido' ? 'Acepta el aviso para ponerlo en la pantalla. Después puedes quitar el icono antiguo, sin desinstalar.' : h === 'no' ? 'Cambiado dentro de la app. Para la pantalla, da el permiso de «Accesos directos» y pulsa el botón de abajo.' : icono ? 'Icono cambiado.' : 'Vuelve el icono de siempre.', h ? 7000 : 3500);
+  aviso(h === 'cambiado' ? 'Icono cambiado, también en la pantalla del móvil.' : icono ? 'Icono cambiado.' : 'Vuelve el icono de siempre.', 3500);
 }
 
 /* ===== Mapa ===== */

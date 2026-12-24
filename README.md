@@ -1,4 +1,4 @@
-# Mi Olivar 1.6 (página)
+# Mi Olivar 1.7 (página)
 
 La app en versión web: se instala desde el navegador en iPhone, Mac, Windows y Android.
 Se publica con GitHub Pages: https://estudio12sm.github.io/Mi-Olivar/
