@@ -270,7 +270,7 @@ function listaArboles() {
 V.arbol = id => {
   const a = uno('arboles', id); if (!a) return '<div class="vacio">Este árbol ya no existe.</div>';
   const inc = vivos('incidencias').filter(i => i.arbol === id).sort((x, y) => cmp(y.fecha, x.fecha) || y.mod - x.mod);
-  const sitio = situado(a) ? `${a.lat.toFixed(6)}, ${a.lng.toFixed(6)}` : '';
+  const sitio = situado(a) ? `${a.lat.toFixed(6)}, ${a.lng.toFixed(6)}` : '', hum = [...(a.humedad || [])].sort((x, y) => cmp(y.fecha, x.fecha));
   return `<p class="suave">${esc(nomFinca(a.finca))}</p><p style="display:flex;gap:10px;align-items:center;font-size:22px;font-weight:700">${punto(a.estado)}${esc(est(a.estado).nombre)}</p>
   <p>${[a.especie, a.variedad, a.plantado && 'Plantado en ' + a.plantado].filter(Boolean).map(esc).join(' · ')}</p>
   ${a.notas ? `<p style="white-space:pre-line">${esc(a.notas)}</p>` : ''}
@@ -278,6 +278,9 @@ V.arbol = id => {
   <div class="fila"><a class="btn pri" href="#/ir/${esc(id)}">Llévame hasta él</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${a.lat},${a.lng}">Ruta en coche</a><button data-act="copiar" data-v="${sitio}">Copiar coordenadas</button></div>` : '<p class="vacio">Sin ubicación. Pulsa «Editar» para ponerla.</p>'}
   ${htmlFotos(id)}
   <div class="fila"><button data-act="incidencia" data-arbol="${esc(id)}">Anotar problema</button><button data-act="arbol" data-id="${esc(id)}">Editar</button></div>
+  <h2>Humedad de la tierra</h2>
+  ${hum.length ? `<ul class="lista">${hum.map(h => `<li><button class="it" data-act="humedad" data-arbol="${esc(id)}" data-id="${esc(h.id)}"><span class="cre"><b>${esc(String(h.valor).replace('.', ','))} %</b><small>${[fecha(h.fecha), h.prof && 'a ' + h.prof + ' cm', h.nota].filter(Boolean).map(esc).join(' · ')}</small></span><span class="suave">Editar</span></button></li>`).join('')}</ul>` : '<p class="suave">Mide junto a este árbol y junto a uno sano, a la misma profundidad, y compara.</p>'}
+  <div class="fila"><button data-act="humedad" data-arbol="${esc(id)}">Medir humedad</button></div>
   <h2>Historial</h2>
   ${inc.length ? inc.map(i => `<article class="inc"><span class="et ${i.resuelta ? '' : 'mal'}">${i.resuelta ? 'Resuelto ' + fecha(i.resuelta) : 'Pendiente'}</span> <span class="suave">${fecha(i.fecha)}</span><p class="conico">${iconoTipo('problema', i.tipo)}<b>${esc(i.tipo)}</b></p>${i.descripcion ? `<p>${esc(i.descripcion)}</p>` : ''}${i.remedio ? `<p class="suave">Qué se ha hecho: ${esc(i.remedio)}</p>` : ''}${htmlFotos(i.id)}<div class="fila"><button data-act="resolver" data-id="${esc(i.id)}">${i.resuelta ? 'Volver a abrir' : 'Marcar resuelto'}</button><button data-act="incidencia" data-id="${esc(i.id)}" data-arbol="${esc(id)}">Editar</button></div></article>`).join('') : '<div class="vacio">Sin problemas anotados.</div>'}`;
 };
@@ -333,7 +336,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.5</p>`; };
+  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.6</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
@@ -353,6 +356,7 @@ function ponIcono() {
   $('#logo').src = i || f;
   const cambia = (rel, u) => { const l = document.querySelector(`link[rel="${rel}"]`); if (l.getAttribute('href') !== u) l.href = u; };
   cambia('icon', i || f); cambia('apple-touch-icon', i || 'icons/icon-180.png');   // el iPhone lo coge al «Añadir a pantalla de inicio»
+  if (enAndroid() && huella(i) !== (icoPantalla || huella(''))) iconoAndroid(true).catch(console.error);   // cambiado en otro aparato
   if (enPC() && (i || icoVentana)) iconoVentana(i || f).catch(console.error);
 }
 let icoVentana = '';
@@ -365,11 +369,24 @@ async function iconoVentana(u) {
 V.icono = () => { const i = iconoPropio(); return `<div class="conico"><img class="appico" alt="Icono actual" src="${i || 'icons/icon-192.png'}"><p class="suave" style="margin:0">Este es el icono de la app ahora. Al cambiarlo, cambia en todos tus aparatos conectados a la misma nube.</p></div>
   <h2>Elige uno</h2><div class="galeria"><button data-act="icono" data-n="" aria-label="El de siempre"><img alt="" src="icons/icon-192.png">Olivo</button>${Object.keys(DIBUJOS).map(n => `<button data-act="icono" data-n="${n}">${svgDibujo(n)}${n}</button>`).join('')}</div>
   <h2>O pon una foto tuya</h2>${enAndroid() ? '<label>Hacer una foto<input type="file" data-icono accept="image/*" capture="environment"></label>' : ''}<label>Elegir una foto<input type="file" data-icono accept="image/*"></label><p class="suave" style="margin-top:8px">Se usa el centro de la foto, en cuadrado.</p>
-  <h2>En la pantalla del aparato</h2>${enAndroid() ? `<p>Android no deja cambiar el icono de una app ya instalada, pero puedes poner otro con el tuyo que abre lo mismo.</p><div class="fila"><button class="pri" data-act="iconopantalla">Poner en la pantalla de inicio</button></div><p class="suave">Si no aparece, da permiso en Ajustes del móvil, Aplicaciones, Mi Olivar, «Accesos directos en la pantalla de inicio». El icono de siempre lo puedes quitar de la pantalla, pero no desinstales la app.</p>`
+  <h2>En la pantalla del aparato</h2>${enAndroid() ? `<p>1. Al elegir un icono, el móvil pregunta si lo pones en la pantalla: acepta.</p><p>2. Quita de la pantalla el icono antiguo, <b>sin desinstalar la app</b>.</p><p>3. Desde entonces, cada vez que lo cambies aquí cambiará también en la pantalla.</p><div class="fila"><button class="pri" data-act="iconopantalla">Poner en la pantalla de inicio</button></div><p class="suave">Si no aparece, da permiso en Ajustes del móvil, Aplicaciones, Mi Olivar, «Accesos directos en la pantalla de inicio».</p>`
     : enPC() ? '<p>Cambia en la ventana y en la barra de tareas mientras la app está abierta. El del escritorio lo cambia Windows: botón derecho, Propiedades, «Cambiar icono».</p>'
     : enIPhone() ? (yaInstalada() ? '<p>El iPhone coge el icono al instalar la app. Para cambiarlo hay que quitarla y volver a añadirla, y <b>se borran los datos de este iPhone</b>: hazlo solo si arriba pone «Al día».</p><p>Abre la dirección en Safari, elige allí el icono en Ajustes y pulsa Compartir, «Añadir a pantalla de inicio».</p>' : '<p>Elige aquí el icono y después pulsa Compartir, «Añadir a pantalla de inicio». El iPhone cogerá el que esté puesto en ese momento.</p>')
     : '<p>En el ordenador cambia dentro de la app y en la pestaña. El de la app instalada lo pone el navegador.</p>'}`; };
-async function guardaIcono(icono) { await guarda('tipos', { ...(S.tipos.get('app-icono') || {}), id: 'app-icono', clase: 'app', nombre: 'Icono de la app', icono }); ponIcono(); pinta(); aviso(icono ? 'Icono cambiado.' : 'Vuelve el icono de siempre.'); }
+// Android: cambia el icono de la pantalla. Si aún no está puesto, lo pide una vez (salvo «solo»).
+let icoPantalla = ls.get('icoPantalla') || '';
+const huella = t => t.length + '-' + t.slice(-40);
+async function iconoAndroid(solo) {
+  const i = iconoPropio(), f = i || await hazIcono(await (await fetch('icons/icon-512.png')).blob(), 256);
+  icoPantalla = huella(i); ls.set('icoPantalla', icoPantalla);
+  return (await Capacitor.Plugins.IconoApp.poner({ nombre: 'Mi Olivar', imagen: f.split(',')[1], soloCambiar: !!solo }))?.hecho;
+}
+async function guardaIcono(icono) {
+  await guarda('tipos', { ...(S.tipos.get('app-icono') || {}), id: 'app-icono', clase: 'app', nombre: 'Icono de la app', icono });
+  let h = ''; if (enAndroid()) h = await iconoAndroid(!icono).catch(e => { console.error(e); return 'no'; });
+  ponIcono(); pinta();
+  aviso(h === 'cambiado' ? 'Icono cambiado, también en la pantalla del móvil.' : h === 'pedido' ? 'Acepta el aviso para ponerlo en la pantalla. Después puedes quitar el icono antiguo, sin desinstalar.' : h === 'no' ? 'Cambiado dentro de la app. Para la pantalla, da el permiso de «Accesos directos» y pulsa el botón de abajo.' : icono ? 'Icono cambiado.' : 'Vuelve el icono de siempre.', h ? 7000 : 3500);
+}
 
 /* ===== Mapa ===== */
 let sinCopia = false;
@@ -498,6 +515,19 @@ function estadoPor(tipo, antes) {
   const k = /rota|Golpe|Robo/.test(tipo) ? 'roto' : /agua/.test(tipo) ? 'vigilar' : antes && est(antes).mal ? antes : 'enfermo', l = estados();
   return (l.find(e => e.clave === k) || l.find(e => e.mal) || est('enfermo')).clave;   // por si ese estado se ha borrado
 }
+// Lecturas de humedad: van dentro de la ficha del árbol. Se escriben a mano, valen de cualquier medidor.
+function fHumedad(arbol, id) {
+  const l = uno('arboles', arbol)?.humedad || [], h = l.find(x => x.id === id) || { fecha: hoy(), prof: l.at(-1)?.prof ?? 20 };
+  abre(`<form><h2>${h.id ? 'Editar medida' : 'Medir humedad'}</h2><p class="suave">Pincha en la tierra, al lado del árbol, y escribe lo que marca el medidor.</p>
+  <div class="dos"><label>Humedad (%)<input name="valor" inputmode="decimal" required value="${esc(String(h.valor ?? '').replace('.', ','))}"></label><label>Profundidad (cm)<input name="prof" type="number" min="0" max="300" value="${esc(h.prof)}"></label></div>
+  <label>Fecha<input type="date" name="fecha" required value="${esc(h.fecha)}"></label><label>Nota<input name="nota" maxlength="120" placeholder="Junto al gotero, después de llover…" value="${esc(h.nota)}"></label>
+  <div class="pie"><button type="button" data-act="cerrar">Cancelar</button>${h.id ? `<button type="button" class="mal" data-act="borrahumedad" data-arbol="${esc(arbol)}" data-id="${esc(h.id)}">Borrar</button>` : ''}<button class="pri">Guardar</button></div></form>`,
+    async d => {
+      const v = numero(d.valor); if (v == null || !(v >= 0 && v <= 100)) { aviso('La humedad va de 0 a 100.'); return false; }
+      const a = uno('arboles', arbol), n = { id: h.id || nid(), valor: v, prof: d.prof === '' ? '' : +d.prof, fecha: d.fecha, nota: d.nota.trim() };
+      await guarda('arboles', { ...a, humedad: [...(a.humedad || []).filter(x => x.id !== n.id), n] });
+    });
+}
 function fIncidencia(id, arbol) {
   const i = uno('incidencias', id) || { arbol, fecha: hoy() }, a = uno('arboles', arbol);
   abre(`<form><h2>${i.id ? 'Editar problema' : 'Anotar problema'}</h2>${camposInc(i)}<label>Qué se ha hecho<textarea name="remedio">${esc(i.remedio)}</textarea></label><label>Fecha<input type="date" name="fecha" required value="${esc(i.fecha)}"></label>
@@ -580,8 +610,8 @@ const A = {
   },
   async icono(d) { return guardaIcono(d.n ? await hazIcono(new Blob([svgDibujo(d.n)], { type: 'image/svg+xml' }), 256) : ''); },
   async iconopantalla() {
-    let i = iconoPropio(); if (!i) i = await hazIcono(await (await fetch('icons/icon-512.png')).blob(), 256);
-    try { await Capacitor.Plugins.IconoApp.poner({ nombre: 'Mi Olivar', imagen: i.split(',')[1] }); } catch { aviso('Tu móvil no ha dejado crear el icono. Mira el permiso de «Accesos directos».', 7000); }
+    const h = await iconoAndroid(false).catch(() => 'no');
+    aviso(h === 'cambiado' ? 'Ya estaba en la pantalla: actualizado.' : h === 'pedido' ? 'Acepta el aviso del móvil para ponerlo.' : 'Tu móvil no ha dejado crear el icono. Mira el permiso de «Accesos directos».', 7000);
   },
   problema: () => fProblema(), finca: d => fFinca(d.id), arbol: d => fArbol(d.id, d.sitio), gasto: d => fGasto(d.id),
   incidencia: d => fIncidencia(d.id, d.arbol), cerrar: cierra,
@@ -596,6 +626,11 @@ const A = {
     b.disabled = false;
   },
   async copiar(d) { try { await navigator.clipboard.writeText(d.v); aviso('Coordenadas copiadas.'); } catch { aviso(d.v, 8000); } },
+  humedad: d => fHumedad(d.arbol, d.id),
+  async borrahumedad(d) {
+    const a = uno('arboles', d.arbol); if (!a || !confirm('¿Borrar esta medida?')) return;
+    await guarda('arboles', { ...a, humedad: a.humedad.filter(x => x.id !== d.id) }); cierra(); pinta();
+  },
   async resolver(d) {
     const i = uno('incidencias', d.id); if (!i) return; await guarda('incidencias', { ...i, resuelta: i.resuelta ? '' : hoy() });
     const a = uno('arboles', i.arbol); if (a) await guarda('arboles', { ...a, estado: abiertas(a.id).length ? estadoPor('', a.estado) : esMal(a) ? 'sano' : a.estado }); pinta();
