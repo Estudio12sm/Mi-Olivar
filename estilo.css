@@ -125,3 +125,5 @@ input[type=color]{padding:4px;height:46px}
 .dato{margin:10px 0 4px;font-size:15px}
 .graf summary{color:var(--oliva);font-size:14px;cursor:pointer;padding:6px 0}
 .graf table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.graf td,.graf th{padding:5px 4px;border-bottom:1px solid var(--linea);text-align:right}.graf td:first-child{text-align:left}
+.linea{border:1px solid var(--linea);background:var(--papel);border-radius:12px;padding:2px 14px 12px;margin:12px 0}
+.ojo{background:#fdeed0;border-radius:10px;padding:12px;margin-top:14px}

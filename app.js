@@ -298,7 +298,7 @@ V.gastos = () => {
   <div class="fila"><select data-fg="camp" aria-label="Campaña">${opciones([...cs.map(c => [c, 'Campaña ' + c]), ['', 'Todas las campañas']], fg.camp)}</select><select data-fg="finca" aria-label="Finca">${opFincas(fg.finca, 'Todas las fincas')}</select></div>
   <p class="total">${eur(tot)}</p>
   ${l.length ? `<h2>Por tipo</h2>${tablaG(grupo(g => g.categoria))}${fg.finca ? '' : `<h2>Por finca</h2>${tablaG(grupo(g => g.finca ? nomFinca(g.finca) : 'General'))}`}
-  <h2>Apuntes</h2><ul class="lista">${l.map(g => `<li><button class="it" data-act="gasto" data-id="${esc(g.id)}">${iconoTipo('gasto', g.categoria)}<span class="cre"><b>${esc(g.concepto || g.categoria)}</b><small>${fecha(g.fecha)} · ${esc(g.categoria)} · ${esc(g.finca ? nomFinca(g.finca) : 'General')}${g.cantidad ? ' · ' + esc(g.cantidad) : ''}${fotosDe(g.id).length ? ' · con factura' : ''}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay gastos en esta selección.</div>'}`;
+  <h2>Apuntes</h2><ul class="lista">${l.map(g => `<li><button class="it" data-act="gasto" data-id="${esc(g.id)}">${iconoTipo('gasto', g.categoria)}<span class="cre"><b>${esc(g.concepto || g.categoria)}</b><small>${fecha(g.fecha)} · ${esc(g.categoria)} · ${esc(g.finca ? nomFinca(g.finca) : 'General')}${g.cantidad ? ' · ' + esc(g.cantidad) : ''}${fotosDe(g.grupo || g.id).length ? ' · con factura' : ''}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay gastos en esta selección.</div>'}`;
 };
 let fd = { finca: '', clase: '', texto: '' };
 function listaDocs() {
@@ -314,7 +314,7 @@ V.ayuda = () => `<h2 style="margin-top:0">Para empezar</h2>
   <p>1. En <b>Árboles</b>, pulsa «Añadir finca» y crea las tuyas.</p><p>2. No hace falta meter todos los árboles: solo los que quieras vigilar.</p><p>3. Conecta tu nube con el botón de arriba a la derecha. Usa la misma cuenta en el móvil y en el ordenador.</p>
   <h2>Un árbol está mal</h2><p>1. Ponte junto al tronco y pulsa el <b>botón rojo</b> de Inicio.</p><p>2. Espera unos segundos a que afine el GPS.</p><p>3. Elige qué le pasa, haz la foto y guarda. Si sabes la fila y el número, ponlos: el GPS puede fallar unos metros.</p>
   <h2>Volver a ese árbol</h2><p>Ábrelo en «Pendientes de mirar» y pulsa <b>«Llévame hasta él»</b>. Verás los metros y la dirección. Cuando lo arregles, pulsa «Marcar resuelto».</p>
-  <h2>Gastos y facturas</h2><p>En <b>Cuentas</b>, pulsa «Escanear» y apunta al QR de la factura o al código de barras del producto. Si no tiene código, pulsa «Apuntar gasto» y añade la foto o el PDF.</p><p>Con una <b>pistola</b> no hay que pulsar nada: abre la app y dispara.</p><p>En «Ingresos» van las ventas y las ayudas. En «Estadísticas» ves si la campaña da dinero.</p>
+  <h2>Gastos y facturas</h2><p>En <b>Cuentas</b>, pulsa «Escanear» y apunta al QR de la factura o al código de barras del producto. Si no tiene código, elige ahí mismo una foto o el PDF y lee el total, la fecha y el proveedor. Revísalo siempre antes de guardar.</p><p>Con una <b>pistola</b> no hay que pulsar nada: abre la app y dispara.</p><p>En «Ingresos» van las ventas y las ayudas. En «Estadísticas» ves si la campaña da dinero.</p>
   <h2>Poner tus nombres y fotos</h2><p>En <b>Ajustes</b>, «Nombres e iconos», puedes cambiar los estados del árbol y los tipos de gasto, problema y documento: renombrar, crear, borrar y ponerles una foto. En «Icono de la app» cambias el dibujo de Mi Olivar por otro o por una foto tuya.</p>
   <h2>Sin cobertura</h2><p>Todo se guarda en el móvil y se sube cuando abras la app con internet. El mapa enseña sin cobertura solo las zonas que ya hayas visto: ábrelo antes en casa.</p>
   <h2>El botón de arriba</h2><p><b>Al día:</b> todo está en tu nube. <b>Pendiente</b> o <b>Subir cambios:</b> falta subir algo, púlsalo con internet. <b>Solo aquí:</b> los datos están únicamente en este aparato.</p>`;
@@ -329,6 +329,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <div class="fila"><button class="pri" data-act="sync">Sincronizar ahora</button><button data-act="desconectar">Desconectar</button></div>`
     : nubesActivas().length ? botonesNube() : '<p class="vacio">La nube todavía no está activada en esta versión. Los datos se guardan solo en este dispositivo.</p>'}
   <h2>Campaña</h2><label>La campaña empieza en<select data-camp>${opciones(['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map((m, i) => [String(i + 1), m]), String(inicioCampana()))}</select></label>
+  <label>Tu NIF<input data-minif autocomplete="off" value="${esc(ls.get('miNif') || '')}"></label><p class="suave">Para no confundirte con el proveedor al leer una factura.</p>
   <h2>Icono de la app</h2><div class="fila"><a class="btn" href="#/icono"><img class="ico" alt="" style="border-radius:10px;border:0;margin-right:10px" src="${iconoPropio() || 'icons/icon-192.png'}">Cambiar el icono</a></div>
   <h2>Nombres e iconos</h2><p class="suave">Cambia los nombres, crea los tuyos y ponles una foto.</p><div class="fila"><a class="btn" href="#/tipos/estado">Estados del árbol</a><a class="btn" href="#/tipos/gasto">Tipos de gasto</a><a class="btn" href="#/tipos/ingreso">Tipos de ingreso</a><a class="btn" href="#/tipos/problema">Tipos de problema</a><a class="btn" href="#/tipos/documento">Tipos de documento</a></div>
   <h2>Copia de seguridad</h2><p class="suave">Descarga fincas, árboles, problemas y gastos en un archivo. Las fotos y los documentos no van dentro: esos están en tu nube.</p>
@@ -338,7 +339,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lector de códigos: ZXing. Versión 1.9</p>`; };
+  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lectores: ZXing, Tesseract y PDF.js. Versión 2.0</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
@@ -569,21 +570,21 @@ function fProblema() {
 // «pre» trae lo leído de un QR o de un código de barras; «archivo», la foto de la factura.
 function fGasto(id, pre, archivo) {
   const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo;
-  abre(`<form><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
+  abre(`<form${g.id || pre ? '' : ' data-nuevogasto'}><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
   <div class="dos"><label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${enEuros(g.importe)}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label></div>
   ${campoTipo('gasto', 'categoria', 'Tipo', g.categoria)}${cod ? '' : `<label>Concepto<input name="concepto" placeholder="Qué has comprado" value="${esc(g.concepto)}"></label>`}
-  <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.nif ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label>` : ''}</div>
+  <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.nif || g.numFactura ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label>` : ''}</div>
   <datalist id="provs">${[...new Set(vivos('gastos').map(x => x.proveedor).filter(Boolean))].sort(cmp).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${g.id ? htmlFotos(g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
+  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${g.id ? htmlFotos(g.grupo || g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
     async (d, form) => {
       const n = numero(d.importe); if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
       const ud = numero(d.unidades), pu = numero(d.precioUd); if ([ud, pu].some(x => x != null && !(x >= 0))) { aviso('Revisa las unidades y el precio.'); return false; }
       const cat = await tipoElegido('gasto', d.categoria, d.tipoNuevo); if (!cat) return false; d.categoria = cat;
-      const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(g.nif ? { numFactura: d.numFactura.trim() } : {}) });
+      const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(d.numFactura == null ? form.leido : { numFactura: d.numFactura.trim() }) });
       if (cod && !vivos('gastos').some(x => x.codigo === cod && x.fecha > r.fecha)) await guarda('productos', { ...(S.productos.get(idProducto(cod)) || {}), id: idProducto(cod), codigo: cod, nombre: r.concepto, categoria: r.categoria, precio: r.precioUd, proveedor: r.proveedor, borrado: false });
       const nom = 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria);
-      if (archivo) await guardaFotos({ fotos: { files: [archivo] } }, r.id, nom);
-      await guardaFotos(form, r.id, nom);
+      if (archivo) await guardaFotos({ fotos: { files: [].concat(archivo) } }, r.id, nom);
+      await guardaFotos(form, r.grupo || r.id, nom);
     });
 }
 
@@ -664,8 +665,11 @@ const A = {
     await borraFotos(d.id); await borra('incidencias', d.id);
     const a = uno('arboles', i.arbol); if (a && !abiertas(a.id).length) await guarda('arboles', { ...a, estado: esMal(a) ? 'sano' : a.estado }); cierra(); pinta();
   },
-  async borragasto(d) { if (confirm('¿Borrar este gasto?')) { await borraFotos(d.id); await borra('gastos', d.id); cierra(); pinta(); } },
-  escanear: () => fEscaner(),
+  async borragasto(d) { if (confirm('¿Borrar este gasto?')) {
+    // Si otros gastos comparten su factura, la factura pasa al siguiente.
+    const h = vivos('gastos').filter(g => g.grupo === d.id); if (h.length) { for (const f of fotosDe(d.id)) await guarda('fotos', { ...f, de: h[0].id }); for (const g of h) await guarda('gastos', { ...g, grupo: g === h[0] ? '' : h[0].id }); }
+    await borraFotos(d.id); await borra('gastos', d.id); cierra(); pinta(); } },
+  escanear: () => fEscaner(), unsolo: (d, b) => b.closest('form').unSolo(),
   otro(d, b) { const f = b.closest('form'); f.dataset.otro = '1'; if (!f.reportValidity()) return delete f.dataset.otro; f.requestSubmit(); },
   producto: d => fProducto(d.id), ingreso: d => fIngreso(d.id),
   async borraproducto(d) { if (confirm('¿Olvidar este producto? Los gastos ya apuntados se quedan.')) { await borra('productos', d.id); cierra(); pinta(); } },
@@ -720,7 +724,9 @@ document.addEventListener('change', e => {
   else if ('icono' in t.dataset) { if (t.files[0]) hazIcono(t.files[0], 256).then(guardaIcono).catch(() => aviso('Esa foto no se puede usar. Prueba con otra.')); }
   else if (t.dataset.fi) { fi[t.dataset.fi] = t.value; pinta(); }
   else if (t.dataset.fe) { fe[t.dataset.fe] = t.value; pinta(); }
-  else if ('fotoqr' in t.dataset) { if (t.files[0]) { paraCamara(); aviso('Buscando el código…'); leeFotoQR(t.files[0]); } }
+  else if ('fotoqr' in t.dataset) { if (t.files[0]) leeArchivoEscaner([...t.files]); }
+  else if ((t.name === 'fotos' || t.name === 'camara') && 'nuevogasto' in t.form.dataset) { if (t.files.length && !t.form.importe.value) leeEnFormulario([...t.files], t.form); }
+  else if ('minif' in t.dataset) ls.set('miNif', limpiaNif(t.value));
   else if ('camp' in t.dataset) { ls.set('mesCampana', t.value); fg.camp = fi.camp = fe.camp = null; }
   else if ('tipo' in t.dataset) { const n = t.form.querySelector('[data-nuevo]'); n.hidden = t.value !== '+'; if (!n.hidden) n.querySelector('input').focus(); }
   else if ('cual' in t.dataset) $('#nuevo').hidden = !!t.value;

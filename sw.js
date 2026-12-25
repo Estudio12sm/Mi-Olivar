@@ -1,6 +1,6 @@
 // Al publicar cambios, sube este número.
-const V = 'olivar-v10';
-const BASE = ['./', 'index.html', 'estilo.css', 'config.js', 'nube.js', 'app.js', 'cuentas.js', 'lib/zxing.js', 'lib/zxing.wasm', 'lib/capacitor.js', 'lib/social-login.js', 'manifest.webmanifest',
+const V = 'olivar-v11';
+const BASE = ['./', 'index.html', 'estilo.css', 'config.js', 'nube.js', 'app.js', 'cuentas.js', 'lectura.js', 'lib/zxing.js', 'lib/zxing.wasm', 'lib/capacitor.js', 'lib/social-login.js', 'manifest.webmanifest',
   'lib/leaflet.js', 'lib/leaflet.css', 'lib/images/layers.png', 'lib/images/layers-2x.png',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -19,6 +19,8 @@ self.addEventListener('fetch', e => {
 
 // App: primero internet (para recibir cambios); si tarda más de 3 s o no hay, la copia guardada.
 async function propio(req) {
+  // Los lectores de facturas (8 MB) se guardan aparte y se descargan una sola vez.
+  if (req.url.includes('/lib/ocr/')) { const l = await caches.open('lectores-1'), g = await l.match(req.url); if (g) return g; const r = await fetch(req); if (r.ok) l.put(req.url, r.clone()); return r; }
   const c = await caches.open(V);
   const red = fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; });
   red.catch(() => {});

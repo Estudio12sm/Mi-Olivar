@@ -51,10 +51,10 @@ async function leeCodigo(fuente, w, h, lado) {
   const t = l.map(c => c.text).filter(Boolean); return t.find(qrFactura) || t[0] || '';
 }
 function fEscaner() {
-  abre(`<form data-escaner><h2>Escanear</h2><p class="suave">QR de una factura o código de barras de un producto.</p>
+  abre(`<form data-escaner><h2>Escanear</h2><p class="suave">Apunta al QR de la factura o al código de barras del producto.</p>
   <div class="visor"><video muted playsinline></video><p id="msgcam">Abriendo la cámara…</p></div>
   <label>Pistola o código a mano<input name="codigo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Dispara la pistola o escribe el código"></label>
-  <label>O una foto de la factura con su QR<input type="file" data-fotoqr accept="image/*"></label>
+  ${enAndroid() ? '<label>O una foto de la factura entera, con o sin QR<input type="file" data-fotoqr accept="image/*" capture="environment"></label>' : ''}<label>${enAndroid() ? 'O elegir una foto o un PDF' : 'O una foto o PDF de la factura, con o sin QR'}<input type="file" data-fotoqr accept="image/*,application/pdf" multiple></label><p class="suave">Si tiene varias hojas, elige todas las fotos a la vez.</p>
   <div class="pie"><button type="button" data-act="cerrar">Cancelar</button><button class="pri">Buscar</button></div></form>`,
     async d => { if (!d.codigo.trim()) { aviso('Falta el código.'); return false; } procesaCodigo(d.codigo); return false; });
   if (matchMedia('(hover:hover)').matches) dlg.querySelector('[name=codigo]').focus();
@@ -77,15 +77,6 @@ async function camara() {
     if (turno !== turnoCam) return; console.warn(e); paraCamara();
     msg(e?.name === 'NotAllowedError' ? 'No hay permiso para la cámara. Dáselo en los ajustes, o usa la pistola o una foto.' : e?.message === 'lector' ? 'No se ha podido cargar el lector. Conéctate a internet una vez y vuelve a probar.' : 'No se ha podido abrir la cámara. Usa la pistola, una foto o escribe el código.');
   }
-}
-async function leeFotoQR(f) {
-  try {
-    const u = URL.createObjectURL(f), im = new Image(); im.src = u; await im.decode(); let t = '';
-    for (const lado of [1600, 2800, 900]) if (t = await leeCodigo(im, im.naturalWidth, im.naturalHeight, lado)) break;
-    URL.revokeObjectURL(u);
-    if (t && procesaCodigo(t, f)) return;
-    if (!t) { paraCamara(); fGasto('', {}, f); aviso('No veo ningún código. Te guardo la foto: escribe tú el importe.', 6000); }
-  } catch (e) { console.error(e); aviso('Esa foto no se puede leer. Prueba con otra.'); }
 }
 // La pistola escribe como un teclado muy rápido y acaba en Intro: se reconoce en cualquier pantalla sin tocar nada.
 let rafaga = '', ultTecla = 0;

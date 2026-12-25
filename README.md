@@ -1,4 +1,4 @@
-# Mi Olivar 1.9 (página)
+# Mi Olivar 2.0 (página)
 
 La app en versión web: se instala desde el navegador en iPhone, Mac, Windows y Android.
 Se publica con GitHub Pages: https://estudio12sm.github.io/Mi-Olivar/
@@ -14,3 +14,5 @@ Si se cambia lo mismo en dos sitios, gana el cambio más reciente.
 Mapas: © Instituto Geográfico Nacional de España. Leaflet 1.9.4 (BSD-2-Clause).
 
 El lector de códigos es [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 3.1.9 (licencia MIT, en `lib/zxing-LICENSE.txt`), basado en ZXing-C++ (Apache 2.0).
+
+Lectura de facturas en el propio aparato, en `lib/ocr/`: [Tesseract.js](https://github.com/naptha/tesseract.js) 6.0.1 y [PDF.js](https://github.com/mozilla/pdf.js) 4.10.38 (Apache 2.0).
