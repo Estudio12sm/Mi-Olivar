@@ -336,7 +336,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.7</p>`; };
+  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.8</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
