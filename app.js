@@ -297,13 +297,13 @@ V.gastos = () => {
   return `${subnav('gastos')}<div class="fila"><button class="pri" data-act="gasto">Apuntar gasto</button><button data-act="escanear">Escanear</button><button data-act="csv"${l.length ? '' : ' disabled'}>Pasar a Excel</button><a class="btn" href="#/tipos/gasto">Editar tipos</a></div>
   <div class="fila"><select data-fg="camp" aria-label="Campaña">${opciones([...cs.map(c => [c, 'Campaña ' + c]), ['', 'Todas las campañas']], fg.camp)}</select><select data-fg="finca" aria-label="Finca">${opFincas(fg.finca, 'Todas las fincas')}</select></div>
   <p class="total">${eur(tot)}</p>
-  ${l.length ? `<h2>Por tipo</h2>${tablaG(grupo(g => g.categoria))}${fg.finca ? '' : `<h2>Por finca</h2>${tablaG(grupo(g => g.finca ? nomFinca(g.finca) : 'General'))}`}
-  <h2>Apuntes</h2><ul class="lista">${l.map(g => `<li><button class="it" data-act="gasto" data-id="${esc(g.id)}">${iconoTipo('gasto', g.categoria)}<span class="cre"><b>${esc(g.concepto || g.categoria)}</b><small>${fecha(g.fecha)} · ${esc(g.categoria)} · ${esc(g.finca ? nomFinca(g.finca) : 'General')}${g.cantidad ? ' · ' + esc(g.cantidad) : ''}${fotosDe(g.grupo || g.id).length ? ' · con factura' : ''}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay gastos en esta selección.</div>'}`;
+  ${l.length ? `<h2>Por tipo</h2>${tablaG(grupo(g => g.categoria))}${fg.finca ? '' : `<h2>Por finca</h2>${tablaG(grupo(g => g.finca ? nomFinca(g.finca) : 'Común'))}`}
+  <h2>Apuntes</h2><ul class="lista">${l.map(g => `<li><button class="it" data-act="gasto" data-id="${esc(g.id)}">${iconoTipo('gasto', g.categoria)}<span class="cre"><b>${esc(g.concepto || g.categoria)}</b><small>${fecha(g.fecha)} · ${esc(g.categoria)} · ${esc(g.finca ? nomFinca(g.finca) : 'Común')}${g.cantidad ? ' · ' + esc(g.cantidad) : ''}${fotosDe(g.grupo || g.id).length ? ' · con factura' : ''}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay gastos en esta selección.</div>'}`;
 };
 let fd = { finca: '', clase: '', texto: '' };
 function listaDocs() {
   const q = fd.texto.trim().toLowerCase(), l = fotosDe('doc').filter(d => (!fd.finca || d.finca === fd.finca) && (!fd.clase || d.clase === fd.clase) && (!q || `${d.nombre} ${d.notas || ''}`.toLowerCase().includes(q))).sort((a, b) => cmp(b.fecha, a.fecha) || b.mod - a.mod);
-  return l.length ? `<ul class="lista">${l.map(d => `<li><button class="it" data-act="verfoto" data-id="${esc(d.id)}">${iconoTipo('documento', d.clase)}<span class="cre"><b>${esc(d.nombre)}</b><small>${fecha(d.fecha)} · ${esc(d.clase)} · ${esc(d.finca ? nomFinca(d.finca) : 'General')}</small></span><span class="et">${extDe(d) === 'jpg' ? 'Foto' : extDe(d).toUpperCase()}</span></button></li>`).join('')}</ul>` : `<div class="vacio">${fotosDe('doc').length ? 'Ningún documento coincide.' : 'Guarda aquí escrituras, seguros, contratos, análisis o cualquier papel de las fincas, en foto o en PDF.'}</div>`;
+  return l.length ? `<ul class="lista">${l.map(d => `<li><button class="it" data-act="verfoto" data-id="${esc(d.id)}">${iconoTipo('documento', d.clase)}<span class="cre"><b>${esc(d.nombre)}</b><small>${fecha(d.fecha)} · ${esc(d.clase)} · ${esc(d.finca ? nomFinca(d.finca) : 'Común')}</small></span><span class="et">${extDe(d) === 'jpg' ? 'Foto' : extDe(d).toUpperCase()}</span></button></li>`).join('')}</ul>` : `<div class="vacio">${fotosDe('doc').length ? 'Ningún documento coincide.' : 'Guarda aquí escrituras, seguros, contratos, análisis o cualquier papel de las fincas, en foto o en PDF.'}</div>`;
 }
 V.documentos = () => `<div class="fila"><button class="pri" data-act="documento">Añadir documento</button><a class="btn" href="#/tipos/documento">Editar tipos</a></div>
   <div class="fila"><input type="search" data-busca placeholder="Buscar por nombre" aria-label="Buscar por nombre" value="${esc(fd.texto)}"></div>
@@ -339,7 +339,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lectores: ZXing, Tesseract y PDF.js. Versión 2.1</p>`; };
+  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lectores: ZXing, Tesseract y PDF.js. Versión 2.2</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
@@ -476,10 +476,14 @@ function pinta(arriba) {
 
 /* ===== Formularios ===== */
 const dlg = $('#dlg'); let alGuardar = null;
-function abre(html, fn) { paraCamara(); dlg.innerHTML = html; alGuardar = fn; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; pintaFotosDlg(); }
+// Al ver un archivo desde un formulario, el formulario se aparta tal como está y luego se vuelve a él.
+let vuelta = null;
+function aparta() { if (!dlg.open || !dlg.querySelector('form')) return; vuelta = { nodos: [...dlg.childNodes].filter(n => n !== cajaAviso), fn: alGuardar, y: dlg.scrollTop }; }
+function vuelve() { const v = vuelta; vuelta = null; if (!v) return cierra(); dlg.replaceChildren(...v.nodos); alGuardar = v.fn; dlg.scrollTop = v.y; }
+function abre(html, fn) { paraCamara(); dlg.innerHTML = html; alGuardar = fn; if (!dlg.open) { dlg.showModal(); if (matchMedia('(hover:none)').matches) document.activeElement?.blur(); /* que no salte el teclado */ } dlg.scrollTop = 0; pintaFotosDlg(); }
 function pintaFotosDlg() { if (dlg.querySelector('[data-foto]')) pintaFotos(); }
 const cierra = () => { p_acaba?.(); dlg.close(); };
-dlg.addEventListener('close', () => { p_acaba?.(); paraCamara(); document.body.append(cajaAviso); dlg.innerHTML = ''; alGuardar = null; });
+dlg.addEventListener('close', () => { p_acaba?.(); paraCamara(); document.body.append(cajaAviso); dlg.innerHTML = ''; alGuardar = vuelta = null; });
 const pie = (id, act) => `<div class="pie"><button type="button" data-act="cerrar">Cancelar</button>${id ? `<button type="button" class="mal" data-act="${act}" data-id="${esc(id)}">Borrar</button>` : ''}<button class="pri">Guardar</button></div>`;
 dlg.addEventListener('submit', async e => {
   e.preventDefault(); if (!alGuardar) return;
@@ -569,21 +573,22 @@ function fProblema() {
 }
 // «pre» trae lo leído de un QR o de un código de barras; «archivo», la foto de la factura.
 function fGasto(id, pre, archivo) {
-  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo, raiz = g.grupo || g.id, resto = g.id ? vivos('gastos').filter(x => x.id !== g.id && (x.grupo || x.id) === raiz) : [];
-  abre(`<form${g.id || pre ? '' : ' data-nuevogasto'}><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
+  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo, raiz = g.grupo || g.id, resto = g.id ? deFactura(raiz).filter(x => x.id !== g.id) : [];
+  abre(`<form${g.id || pre ? '' : ' data-nuevogasto'}><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id ? `<div class="fila">${botonesArchivo(raiz)}${resto.length ? `<button type="button" data-act="factura" data-id="${esc(raiz)}">Editar toda la factura</button>` : ''}</div>` : ''}${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
   <div class="dos"><label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${enEuros(g.importe)}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label></div>
+  <label>Finca<select name="finca">${opFincas(g.finca, 'Común (todas las fincas)')}</select></label>${resto.length ? `<label class="marca"><input type="checkbox" name="todaFactura">Poner esta finca en toda la factura</label><p class="suave">La factura tiene ${resto.length + 1} conceptos. El proveedor, su NIF, la fecha y el número se cambian en todos a la vez.</p>` : ''}
   ${campoTipo('gasto', 'categoria', 'Tipo', g.categoria)}${cod ? '' : `<label>Concepto<input name="concepto" placeholder="Qué has comprado" value="${esc(g.concepto)}"></label>`}
-  <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.nif || g.numFactura ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label>` : ''}</div>
+  <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.id || g.nif || g.numFactura ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label><label>NIF del proveedor<input name="nif" autocomplete="off" value="${esc(g.nif)}"></label>` : ''}</div>
   <datalist id="provs">${[...new Set(vivos('gastos').map(x => x.proveedor).filter(Boolean))].sort(cmp).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${resto.length ? `<label class="marca"><input type="checkbox" name="todaFactura">Poner esta finca en toda la factura</label><p class="suave">La factura tiene ${resto.length + 1} conceptos. El proveedor, la fecha y el número se cambian en todos a la vez.</p>` : ''}${g.id ? htmlFotos(g.grupo || g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
+  ${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo || g.id ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
     async (d, form) => {
       const n = numero(d.importe); if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
       const ud = numero(d.unidades), pu = numero(d.precioUd); if ([ud, pu].some(x => x != null && !(x >= 0))) { aviso('Revisa las unidades y el precio.'); return false; }
       const cat = await tipoElegido('gasto', d.categoria, d.tipoNuevo); if (!cat) return false; d.categoria = cat;
-      const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(d.numFactura == null ? form.leido : { numFactura: d.numFactura.trim() }) });
+      const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(d.numFactura == null ? form.leido : { numFactura: d.numFactura.trim(), nif: limpiaNif(d.nif) }) });
       for (const x of resto) {
-        const y = { ...x, proveedor: r.proveedor, fecha: r.fecha, numFactura: r.numFactura, finca: d.todaFactura ? r.finca : x.finca };
-        if (['proveedor', 'fecha', 'numFactura', 'finca'].some(k => (y[k] || '') !== (x[k] || ''))) await guarda('gastos', y);
+        const y = { ...x, proveedor: r.proveedor, fecha: r.fecha, numFactura: r.numFactura, nif: r.nif, finca: d.todaFactura ? r.finca : x.finca };
+        if (['proveedor', 'fecha', 'numFactura', 'nif', 'finca'].some(k => (y[k] || '') !== (x[k] || ''))) await guarda('gastos', y);
       }
       if (cod && !vivos('gastos').some(x => x.codigo === cod && x.fecha > r.fecha)) await guarda('productos', { ...(S.productos.get(idProducto(cod)) || {}), id: idProducto(cod), codigo: cod, nombre: r.concepto, categoria: r.categoria, precio: r.precioUd, proveedor: r.proveedor, borrado: false });
       const nom = 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria);
@@ -596,7 +601,7 @@ function fDocumento(id) {
   const d0 = uno('fotos', id) || { fecha: hoy(), finca: fd.finca };
   abre(`<form><h2>${d0.id ? 'Editar documento' : 'Añadir documento'}</h2>${d0.id ? '' : `${enAndroid() ? '<label>Hacer una foto<input type="file" name="camara" accept="image/*" capture="environment"></label>' : ''}<label>${enAndroid() ? 'O elegir un archivo' : 'Archivo (foto, PDF, Word o Excel)'}<input type="file" name="fotos" accept="image/*,${Object.keys(FORMATOS).filter(e => e !== 'jpg').map(e => '.' + e)},application/pdf"></label>`}
   <label>Nombre<input name="nombre" maxlength="80" placeholder="${d0.id ? '' : 'Si lo dejas vacío, el del archivo'}" value="${esc(d0.nombre)}"></label>${campoTipo('documento', 'clase', 'Tipo', d0.clase)}
-  <div class="dos"><label>Fecha<input type="date" name="fecha" required value="${esc(d0.fecha)}"></label><label>Finca<select name="finca">${opFincas(d0.finca, 'General (todas)')}</select></label></div><label>Notas<textarea name="notas">${esc(d0.notas)}</textarea></label>${pie(d0.id, 'borrafoto')}</form>`,
+  <div class="dos"><label>Fecha<input type="date" name="fecha" required value="${esc(d0.fecha)}"></label><label>Finca<select name="finca">${opFincas(d0.finca, 'Común (todas las fincas)')}</select></label></div><label>Notas<textarea name="notas">${esc(d0.notas)}</textarea></label>${pie(d0.id, 'borrafoto')}</form>`,
     async (d, form) => {
       const f = form.camara?.files[0] || form.fotos?.files[0]; let nuevo = {};
       if (!d0.id && !f) { aviso('Falta elegir el archivo o hacer la foto.'); return false; }
@@ -679,18 +684,19 @@ const A = {
   async borraproducto(d) { if (confirm('¿Olvidar este producto? Los gastos ya apuntados se quedan.')) { await borra('productos', d.id); cierra(); pinta(); } },
   async borraingreso(d) { if (confirm('¿Borrar este ingreso?')) { await borraFotos(d.id); await borra('ingresos', d.id); cierra(); pinta(); } },
   barra(d, b) { const f = b.closest('figure'); f.querySelectorAll('.gr').forEach(x => x.classList.toggle('on', x === b)); f.querySelector('.dato').textContent = d.t; },
-  csvi: () => tablaExcel(`ingresos-${(fi.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Finca', 'Comprador', 'Kilos', 'Precio por kilo', 'Rendimiento', 'Notas', 'Importe'], ingresosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.tipo, g.finca ? nomFinca(g.finca) : 'General', g.comprador, g.kilos, g.precioKg, g.rendimiento, g.notas, g.importe])),
+  csvi: () => tablaExcel(`ingresos-${(fi.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Finca', 'Comprador', 'Kilos', 'Precio por kilo', 'Rendimiento', 'Notas', 'Importe'], ingresosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.tipo, g.finca ? nomFinca(g.finca) : 'Común', g.comprador, g.kilos, g.precioKg, g.rendimiento, g.notas, g.importe])),
   async verfoto(d) {
     const f = uno('fotos', d.id); if (!f) return;
     let b = await blobFoto(d.id).catch(() => null); const ext = extDe(f), doc = f.de === 'doc';
     if (b) b = new Blob([b], { type: FORMATOS[ext] });
     const u = b && URL.createObjectURL(b), nom = `${f.nombre || 'Foto'}.${ext}`.replace(/[\\/:*?"<>|#%]/g, '-');
     if (u) urls.push(u);
-    abre(`${doc ? `<h2>${esc(f.nombre)}</h2><p class="suave">${fecha(f.fecha)} · ${esc(f.clase)} · ${esc(f.finca ? nomFinca(f.finca) : 'General')}</p>${f.notas ? `<p style="white-space:pre-line">${esc(f.notas)}</p>` : ''}` : ''}
-    ${!b ? '<p class="vacio">El archivo está en la nube. Conéctate a internet, pulsa el botón de arriba y vuelve a abrirlo.</p>' : ext === 'jpg' ? `<img class="grande" alt="${esc(f.nombre || 'Foto')}" src="${u}">` : ''}
+    aparta();
+    abre(`${doc ? `<h2>${esc(f.nombre)}</h2><p class="suave">${fecha(f.fecha)} · ${esc(f.clase)} · ${esc(f.finca ? nomFinca(f.finca) : 'Común')}</p>${f.notas ? `<p style="white-space:pre-line">${esc(f.notas)}</p>` : ''}` : ''}
+    ${!b ? '<p class="vacio">El archivo está en la nube. Conéctate a internet, pulsa el botón de arriba y vuelve a abrirlo.</p>' : ext === 'jpg' ? `<img class="grande" alt="${esc(f.nombre || 'Foto')}" src="${u}">` : ext === 'pdf' ? '<div class="hojas"><p class="suave">Abriendo el PDF…</p></div>' : ''}
     <div class="fila">${!b ? '' : enAndroid() ? '<button class="pri" data-act="comparte">Abrir o enviar</button>' : `${ext === 'pdf' && !enPC() ? `<a class="btn pri" href="${u}" target="_blank">Abrir</a>` : ''}<a class="btn" href="${u}" download="${esc(nom)}">Descargar</a>${navigator.canShare?.({ files: [new File([b], nom, { type: b.type })] }) ? '<button data-act="comparte">Enviar</button>' : ''}`}</div>
-    <div class="pie"><button class="mal" data-act="borrafoto" data-id="${esc(d.id)}">Borrar</button>${doc ? `<button data-act="documento" data-id="${esc(d.id)}">Editar</button>` : ''}<button class="pri" data-act="cerrar">Cerrar</button></div>`);
-    abierto = b && { b, nom };
+    <div class="pie"><button class="mal" data-act="borrafoto" data-id="${esc(d.id)}">Borrar</button>${doc ? `<button data-act="documento" data-id="${esc(d.id)}">Editar</button>` : ''}<button class="pri" data-act="volver">${vuelta ? 'Volver' : 'Cerrar'}</button></div>`);
+    abierto = b && { b, nom }; if (b && ext === 'pdf') pintaHojas(b);
   },
   comparte() {
     if (!abierto) return; const { b, nom } = abierto;
@@ -698,8 +704,14 @@ const A = {
     return navigator.share({ files: [new File([b], nom, { type: b.type })] }).catch(e => { if (e.name !== 'AbortError') throw e; });
   },
   documento: d => fDocumento(d.id),
-  async borrafoto(d) { if (confirm('¿Borrar este archivo?')) { await borra('fotos', d.id); await quitaBlob(d.id); cierra(); pinta(); } },
-  csv: () => tablaExcel(`gastos-${(fg.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Concepto', 'Cantidad', 'Proveedor', 'NIF', 'Factura', 'Finca', 'Importe'], gastosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.categoria, g.concepto, g.cantidad, g.proveedor, g.nif, g.numFactura, g.finca ? nomFinca(g.finca) : 'General', g.importe])),
+  async borrafoto(d) { if (confirm('¿Borrar este archivo?')) { await borra('fotos', d.id); await quitaBlob(d.id); if (!vuelta) cierra(); else { vuelve(); dlg.querySelectorAll(`[data-act=verfoto][data-id="${CSS.escape(d.id)}"]`).forEach(x => x.remove()); } pinta(); } },
+  volver: () => vuelve(),
+  factura: d => fFactura(d.id), quitalinea: (d, b) => b.closest('form').quita(b.closest('fieldset')), otralinea: (d, b) => b.closest('form').otra(),
+  async borrafactura(d) {
+    const l = deFactura(d.id); if (!confirm(l.length > 1 ? `¿Borrar la factura entera, con sus ${l.length} conceptos?` : '¿Borrar este gasto?')) return;
+    await borraFotos(d.id); for (const g of l) await borra('gastos', g.id); cierra(); pinta();
+  },
+  csv: () => tablaExcel(`gastos-${(fg.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Concepto', 'Cantidad', 'Proveedor', 'NIF', 'Factura', 'Finca', 'Importe'], gastosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.categoria, g.concepto, g.cantidad, g.proveedor, g.nif, g.numFactura, g.finca ? nomFinca(g.finca) : 'Común', g.importe])),
   exportar() { descarga(`mi-olivar-${hoy()}.json`, JSON.stringify(paquete()), 'application/json'); },
   importar() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';

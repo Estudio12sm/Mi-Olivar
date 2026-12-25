@@ -129,3 +129,6 @@ input[type=color]{padding:4px;height:46px}
 .ojo{background:#fdeed0;border-radius:10px;padding:12px;margin-top:14px}
 .marca{display:flex!important;align-items:center;gap:10px}.marca input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--oliva)}
 .mas summary{padding:12px 4px;color:var(--oliva);font-weight:600;cursor:pointer}
+.hojas{overflow:auto;max-height:65vh;margin:10px 0;background:var(--linea);border-radius:10px;padding:6px;cursor:zoom-in}.hojas canvas{display:block;width:100%;height:auto;margin-bottom:6px;background:#fff}.hojas.grandes{cursor:zoom-out}.hojas.grandes canvas{width:230%}
+.factura{margin:18px 0 8px}.factura b,.factura>span{display:block}.factura .fila{margin:8px 0}
+.quita{border:0;background:none;color:var(--mal);padding:10px 0 0;font-size:15px}

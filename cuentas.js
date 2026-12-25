@@ -138,16 +138,16 @@ V.ingresos = () => {
   return `${subnav('ingresos')}<div class="fila"><button class="pri" data-act="ingreso">Apuntar ingreso</button><button data-act="csvi"${l.length ? '' : ' disabled'}>Pasar a Excel</button><a class="btn" href="#/tipos/ingreso">Editar tipos</a></div>
   <div class="fila">${selCamp('data-fi', fi.camp)}<select data-fi="finca" aria-label="Finca">${opFincas(fi.finca, 'Todas las fincas')}</select></div>
   <p class="total">${eur(suma(l))}</p>${kg ? `<p class="suave">${nf(kg, 0)} kg vendidos, a ${eur(suma(l.filter(x => x.kilos)) / kg)} de media</p>` : ''}
-  ${l.length ? `<ul class="lista">${l.map(g => `<li><button class="it" data-act="ingreso" data-id="${esc(g.id)}">${iconoTipo('ingreso', g.tipo)}<span class="cre"><b>${esc(g.tipo)}</b><small>${[fecha(g.fecha), g.finca ? nomFinca(g.finca) : 'General', g.kilos && nf(g.kilos, 0) + ' kg', g.comprador, g.rendimiento && nf(g.rendimiento, 1) + ' % de rendimiento'].filter(Boolean).map(esc).join(' · ')}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay ingresos en esta selección. Apunta las ventas de aceituna o las ayudas para ver si la campaña da dinero.</div>'}`;
+  ${l.length ? `<ul class="lista">${l.map(g => `<li><button class="it" data-act="ingreso" data-id="${esc(g.id)}">${iconoTipo('ingreso', g.tipo)}<span class="cre"><b>${esc(g.tipo)}</b><small>${[fecha(g.fecha), g.finca ? nomFinca(g.finca) : 'Común', g.kilos && nf(g.kilos, 0) + ' kg', g.comprador, g.rendimiento && nf(g.rendimiento, 1) + ' % de rendimiento'].filter(Boolean).map(esc).join(' · ')}</small></span><span class="num">${eur(g.importe)}</span></button></li>`).join('')}</ul>` : '<div class="vacio">No hay ingresos en esta selección. Apunta las ventas de aceituna o las ayudas para ver si la campaña da dinero.</div>'}`;
 };
 function fIngreso(id) {
   const g = uno('ingresos', id) || { fecha: hoy(), finca: fi.finca };
-  abre(`<form><h2>${g.id ? 'Editar ingreso' : 'Apuntar ingreso'}</h2>${campoTipo('ingreso', 'tipo', 'Tipo', g.tipo)}
+  abre(`<form><h2>${g.id ? 'Editar ingreso' : 'Apuntar ingreso'}</h2>${g.id ? `<div class="fila">${botonesArchivo(g.id)}</div>` : ''}${campoTipo('ingreso', 'tipo', 'Tipo', g.tipo)}
   <div class="dos"><label>Kilos<input name="kilos" inputmode="decimal" data-por="precioKg" value="${enComa(g.kilos)}"></label><label>Precio por kilo (€)<input name="precioKg" inputmode="decimal" data-por="kilos" value="${enComa(g.precioKg)}"></label>
   <label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${enEuros(g.importe)}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label>
   <label>Rendimiento (%)<input name="rendimiento" inputmode="decimal" value="${enComa(g.rendimiento)}"></label><label>Comprador<input name="comprador" placeholder="Cooperativa…" value="${esc(g.comprador)}"></label></div>
-  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label><label>Notas<textarea name="notas">${esc(g.notas)}</textarea></label>
-  ${g.id ? htmlFotos(g.id) : ''}${campoFotos('Vale o liquidación (foto o PDF)', true)}${pie(g.id, 'borraingreso')}</form>`,
+  <label>Finca<select name="finca">${opFincas(g.finca, 'Común (todas las fincas)')}</select></label><label>Notas<textarea name="notas">${esc(g.notas)}</textarea></label>
+  ${campoFotos('Vale o liquidación (foto o PDF)', true)}${pie(g.id, 'borraingreso')}</form>`,
     async (d, form) => {
       const [n, k, p, r] = [d.importe, d.kilos, d.precioKg, d.rendimiento].map(numero);
       if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
@@ -164,12 +164,52 @@ document.addEventListener('input', e => {
 });
 
 /* --- Estadísticas --- */
-const claveDe = { categoria: x => x.categoria, finca: x => x.finca ? nomFinca(x.finca) : 'General', proveedor: x => x.proveedor || 'Sin proveedor' };
+const claveDe = { categoria: x => x.categoria, finca: x => x.finca ? nomFinca(x.finca) : 'Común', proveedor: x => x.proveedor || 'Sin proveedor' };
+const deFactura = raiz => vivos('gastos').filter(x => (x.grupo || x.id) === raiz).sort((a, b) => (b.id === raiz) - (a.id === raiz));
+const botonesArchivo = id => { const f = fotosDe(id); return f.map((x, i) => `<button type="button" class="pri" data-act="verfoto" data-id="${esc(x.id)}">Ver ${extDe(x) === 'jpg' ? 'foto' : extDe(x).toUpperCase()}${f.length > 1 ? ' ' + (i + 1) : ''}</button>`).join(''); };
+const facturaHtml = l => { const a = l[0], raiz = a.grupo || a.id; return `<div class="factura"><b>${fecha(a.fecha)}${a.numFactura ? ' · ' + esc(a.numFactura) : ''}</b><span class="suave">${l.length === 1 ? '1 concepto' : l.length + ' conceptos'}, ${eur(suma(l))}</span><div class="fila">${botonesArchivo(raiz) || '<span class="suave">Sin foto ni PDF</span>'}<button type="button" data-act="factura" data-id="${esc(raiz)}">Editar factura</button></div></div>`; };
+/* Toda la factura en una pantalla: datos comunes y cada concepto con su tipo, su importe y su finca. */
+function fFactura(raiz) {
+  const l = deFactura(raiz); if (!l.length) return; const a = l[0], una = l.every(x => (x.finca || '') === (a.finca || ''));
+  const linea = (x = {}) => `<fieldset class="linea" data-id="${esc(x.id || '')}"><label>Concepto<input data-n="concepto" maxlength="80" value="${esc(x.concepto)}"></label>
+  <div class="dos"><label>Tipo<select data-n="categoria">${opciones([...new Set([x.categoria, ...nombresTipo('gasto')].filter(Boolean))], x.categoria)}</select></label><label>Importe (€)<input data-n="importe" inputmode="decimal" required value="${enEuros(x.importe)}"></label>
+  <label>Finca<select data-n="finca">${opFincas(x.finca || '', 'Común')}</select></label><label>Cantidad<input data-n="cantidad" value="${esc(x.cantidad)}"></label></div><button type="button" class="quita" data-act="quitalinea">Quitar concepto</button></fieldset>`;
+  abre(`<form data-factura><h2>Editar factura</h2><div class="fila">${botonesArchivo(raiz)}</div>
+  <label>Proveedor<input name="proveedor" maxlength="80" value="${esc(a.proveedor)}"></label><div class="dos"><label>NIF<input name="nif" autocomplete="off" value="${esc(l.find(x => x.nif)?.nif)}"></label><label>Nº de factura<input name="numFactura" value="${esc(a.numFactura)}"></label></div>
+  <div class="dos"><label>Fecha<input type="date" name="fecha" required value="${esc(a.fecha)}"></label><label>Finca de la factura<select data-todas>${una ? '' : '<option value="*" selected>Varias</option>'}${opFincas(una ? a.finca || '' : '*', 'Común (todas las fincas)')}</select></label></div>
+  <p class="suave">Al elegirla aquí se pone en todos los conceptos. Si alguno es de otra finca, cámbialo en el suyo.</p>
+  <div data-lineas>${l.map(linea).join('')}</div><button type="button" style="width:100%" data-act="otralinea">Añadir concepto</button><p class="total" data-suma></p>
+  ${campoFotos(fotosDe(raiz).length ? 'Añadir otra foto o PDF' : 'Factura (foto o PDF)', true)}${pie(raiz, 'borrafactura')}</form>`,
+    async (d, form) => {
+      const f = [...form.querySelectorAll('fieldset')].map(e => ({ id: e.dataset.id, ...Object.fromEntries([...e.querySelectorAll('[data-n]')].map(c => [c.dataset.n, c.value.trim()])) }));
+      if (f.some(x => !Number.isFinite(numero(x.importe) ?? NaN))) { aviso('Revisa los importes.'); return false; }
+      const queda = l.filter(g => f.some(x => x.id === g.id)), jefe = queda.some(g => g.id === raiz) ? raiz : queda[0]?.id || nid();
+      if (jefe !== raiz) for (const x of fotosDe(raiz)) await guarda('fotos', { ...x, de: jefe });
+      let nuevoJefe = !queda.length; const comun = { proveedor: d.proveedor.trim(), nif: limpiaNif(d.nif), numFactura: d.numFactura.trim(), fecha: d.fecha };
+      for (const x of f) {
+        const g = l.find(y => y.id === x.id) || {}, n = redondea(numero(x.importe)), id = g.id || (nuevoJefe ? jefe : nid()); if (id === jefe) nuevoJefe = false;
+        await guarda('gastos', { ...g, ...comun, id, importe: n, concepto: x.concepto, categoria: x.categoria, finca: x.finca, cantidad: x.cantidad, grupo: id === jefe ? '' : jefe, ...(g.unidades > 0 && n !== g.importe ? { precioUd: redondea(n / g.unidades, 4) } : {}) });
+      }
+      for (const g of l) if (!queda.includes(g)) await borra('gastos', g.id);
+      await guardaFotos(form, jefe, 'Factura ' + d.fecha + ' ' + (comun.proveedor || comun.numFactura));
+      setTimeout(() => aviso('Factura guardada.'), 50);
+    });
+  const form = dlg.querySelector('form'), caja = form.querySelector('[data-lineas]'), todas = form.querySelector('[data-todas]');
+  const cuenta = () => { form.querySelector('[data-suma]').textContent = 'Total ' + eur([...form.querySelectorAll('[data-n=importe]')].reduce((s, c) => s + (numero(c.value) || 0), 0)); };
+  form.addEventListener('input', cuenta); cuenta();
+  form.addEventListener('change', e => {
+    if (e.target === todas) { if (todas.value !== '*') form.querySelectorAll('[data-n=finca]').forEach(s => { s.value = todas.value; }); }
+    else if (e.target.dataset.n === 'finca') { const v = new Set([...form.querySelectorAll('[data-n=finca]')].map(s => s.value)); if (v.size === 1) todas.value = [...v][0]; else { if (!todas.querySelector('[value="*"]')) todas.prepend(new Option('Varias', '*')); todas.value = '*'; } }
+  });
+  form.quita = f => { if (caja.children.length === 1) return aviso('Tiene que quedar uno. Para quitarla entera, pulsa «Borrar».', 5000); f.remove(); cuenta(); };
+  form.otra = () => { caja.insertAdjacentHTML('beforeend', linea({ finca: todas.value === '*' ? '' : todas.value })); caja.lastElementChild.scrollIntoView({ block: 'center' }); cuenta(); };
+}
 // Los gastos que hay detrás de una línea. Si es un proveedor, su nombre y su NIF se corrigen aquí para todos a la vez.
 function fDetalle(c, k) {
   const l = filtra('gastos', fe.camp, fe.finca).filter(x => claveDe[c](x) === k).sort((a, b) => cmp(b.fecha, a.fecha) || b.importe - a.importe), prov = c === 'proveedor' && l[0]?.proveedor, todos = prov ? vivos('gastos').filter(x => x.proveedor === prov) : [], nif = todos.find(x => x.nif)?.nif || '';
-  abre(`<form><h2>${prov ? 'Editar proveedor' : esc(k)}</h2>${prov ? `<label>Nombre<input name="nombre" required maxlength="80" value="${esc(prov)}"></label><label>NIF<input name="nif" autocomplete="off" value="${esc(nif)}"></label><p class="suave">Se cambia en ${todos.length === 1 ? 'su gasto' : `sus ${todos.length} gastos`}, también en los de otras campañas.</p>` : ''}
-  <h2 style="margin-top:20px">${l.length} ${l.length === 1 ? 'gasto' : 'gastos'}, ${eur(suma(l))}</h2><ul class="lista">${l.map(x => `<li><button type="button" class="it" data-act="gasto" data-id="${esc(x.id)}"><span class="cre"><b>${esc(x.concepto || x.categoria)}</b><small>${[fecha(x.fecha), c !== 'categoria' && x.categoria, c !== 'finca' && claveDe.finca(x), c !== 'proveedor' && x.proveedor].filter(Boolean).map(esc).join(' · ')}</small></span><span class="num">${eur(x.importe)}</span></button></li>`).join('')}</ul>
+  const filas = l => `<ul class="lista">${l.map(x => `<li><button type="button" class="it" data-act="gasto" data-id="${esc(x.id)}"><span class="cre"><b>${esc(x.concepto || x.categoria)}</b><small>${[fecha(x.fecha), c !== 'categoria' && x.categoria, c !== 'finca' && claveDe.finca(x), c !== 'proveedor' && x.proveedor].filter(Boolean).map(esc).join(' · ')}</small></span><span class="num">${eur(x.importe)}</span></button></li>`).join('')}</ul>`;
+  abre(`<form><h2>${prov ? 'Editar proveedor' : esc(k)}</h2>${prov ? `<label>Nombre<input name="nombre" required maxlength="80" value="${esc(prov)}"></label><label>NIF<input name="nif" autocomplete="off" value="${esc(nif)}"></label><p class="suave">${todos.length === 1 ? 'Se cambia en su gasto.' : `Se cambia en sus ${todos.length} gastos, también en los de otras campañas.`}</p>` : ''}
+  <h2 style="margin-top:20px">${l.length} ${l.length === 1 ? 'gasto' : 'gastos'}, ${eur(suma(l))}</h2>${prov ? [...new Set(l.map(x => x.grupo || x.id))].map(r => { const p = l.filter(x => (x.grupo || x.id) === r); return facturaHtml(p) + filas(p); }).join('') : filas(l)}
   <div class="pie"><button type="button" data-act="cerrar">${prov ? 'Cancelar' : 'Cerrar'}</button>${prov ? '<button class="pri">Guardar</button>' : ''}</div></form>`,
     async d => {
       if (!prov) return; const n = d.nombre.trim(), nf2 = limpiaNif(d.nif); if (!n) { aviso('Falta el nombre.'); return false; }

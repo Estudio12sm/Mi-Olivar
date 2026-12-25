@@ -206,7 +206,7 @@ async function leeEnFormulario(fs, form) {
 function fReparto(d, l, fs, sinTotal) {
   abre(`<form data-reparto><h2>${l.length} conceptos</h2><p class="${sinTotal ? 'ojo' : 'gps'}">${sinTotal ? `No veo el total de la factura. Los conceptos suman ${eur(suma(l))}, IVA incluido: comprueba que no falte otra hoja.` : `Suman ${eur(suma(l))}, igual que el total de la factura. Los importes llevan el IVA.`}</p>
   <div class="dos"><label>Fecha<input type="date" name="fecha" required value="${esc(d.fecha || hoy())}"></label><label>Nº de factura<input name="numFactura" value="${esc(d.numFactura)}"></label></div>
-  <label>Proveedor<input name="proveedor" value="${esc(d.proveedor)}"></label><label>Finca<select name="finca">${opFincas(d.finca || fg.finca, 'General (todas)')}</select></label>
+  <label>Proveedor<input name="proveedor" value="${esc(d.proveedor)}"></label><label>Finca<select name="finca">${opFincas(d.finca || fg.finca, 'Común (todas las fincas)')}</select></label>
   ${l.map((x, i) => `<fieldset class="linea"><label>Concepto<input name="c${i}" required maxlength="80" value="${esc(x.concepto)}"></label><div class="dos"><label>Tipo<select name="t${i}">${opciones(nombresTipo('gasto'), x.categoria)}</select></label><label>Importe (€)<input name="i${i}" inputmode="decimal" required value="${enEuros(x.importe)}"></label></div><small class="suave">${esc(x.cantidad)}</small></fieldset>`).join('')}
   <div class="pie"><button type="button" style="flex:1" data-act="unsolo">Apuntarla como un solo gasto</button></div>${pie()}</form>`,
     async v => {
@@ -218,4 +218,15 @@ function fReparto(d, l, fs, sinTotal) {
       }
     });
   dlg.querySelector('form').unSolo = () => { fGasto('', { ...d, concepto: '' }, fs); aviso('Revisa y guarda.'); };
+}
+
+// El PDF se ve dentro de la app, hoja a hoja. Al tocar una hoja se amplía.
+async function pintaHojas(b) {
+  const caja = dlg.querySelector('.hojas'); if (!caja) return;
+  try {
+    const doc = await abrePdf(b), n = Math.min(doc.numPages, 20); caja.innerHTML = '';
+    caja.onclick = () => { const k = caja.scrollLeft; caja.classList.toggle('grandes'); if (!k) caja.scrollLeft = 0; };
+    for (let i = 1; i <= n && caja.isConnected; i++) { const c = await pintaPdf(doc, i); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Hoja ${i} de ${n}`); caja.append(c); }
+    if (caja.isConnected) caja.insertAdjacentHTML('afterend', `<p class="suave">${doc.numPages > n ? `Se ven las primeras ${n} hojas. ` : ''}Toca la hoja para ampliarla.</p>`); doc.destroy();
+  } catch (e) { console.warn(e); caja.innerHTML = `<p class="suave">${e.message === 'lector' ? 'Para verlo aquí hace falta internet la primera vez.' : 'No se puede mostrar aquí.'} Prueba con el botón de abajo.</p>`; }
 }
