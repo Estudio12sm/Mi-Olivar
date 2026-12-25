@@ -96,3 +96,32 @@ input[type=color]{padding:4px;height:46px}
 .galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px}
 .galeria button{flex-direction:column;gap:6px;padding:10px 6px;font-weight:400;font-size:15px;border-color:var(--linea);color:var(--tinta)}
 .galeria img,.galeria svg{width:64px;height:64px;border-radius:15px}
+.subnav{display:flex;gap:5px;overflow-x:auto;margin:0 -16px 6px;padding:0 16px 4px;scrollbar-width:none}
+.subnav a{flex:none;padding:9px 11px;border-radius:99px;text-decoration:none;font-size:14.5px;color:var(--suave);border:1px solid var(--linea);background:var(--papel)}
+.subnav a.on{background:var(--oliva);border-color:var(--oliva);color:#fff;font-weight:600}
+.visor{position:relative;background:#1b2210;border-radius:12px;overflow:hidden;aspect-ratio:4/3;margin:10px 0}
+.visor video{width:100%;height:100%;object-fit:cover;display:block}
+.visor p{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;padding:20px;margin:0}
+.visor::after{content:"";position:absolute;inset:18% 10%;border:3px solid #ffffffcc;border-radius:12px;pointer-events:none}
+.visor:has(p:not([hidden]))::after{display:none}
+.tarjs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.tarj{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:12px 14px}
+.tarj b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.tarj small{color:var(--suave);font-size:14px;display:block}
+.neg{color:var(--mal)}
+.dif{font-size:14px;font-weight:600;color:var(--suave)}.dif.peor{color:var(--mal)}.dif.mejor{color:#3f6f16}
+.num{text-align:right}
+.graf{background:var(--papel);border:1px solid var(--linea);border-radius:12px;padding:14px;margin:16px 0}
+.graf figcaption{display:flex;justify-content:space-between;gap:8px 14px;flex-wrap:wrap}
+.ley{display:flex;gap:14px;font-size:14px;color:var(--suave)}.ley span{display:flex;gap:6px;align-items:center}.ley i{width:12px;height:12px;border-radius:3px}
+.caja{position:relative;display:flex;height:200px;margin-top:26px;border-top:1px solid var(--linea);background:linear-gradient(var(--linea),var(--linea)) 0 calc((100% - 24px)/2)/100% 1px no-repeat}
+.eje{position:absolute;right:0;top:-20px;font-size:12px;color:var(--suave)}.eje.medio{top:calc((100% - 24px)/2 - 18px)}
+.gr{flex:1;min-width:0;height:100%;min-height:0;border:0;border-radius:6px 6px 0 0;background:none;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-end;font-weight:400}
+.gr.on{background:#3d4f1f14}
+.gr .cols{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid #8a8f78;min-height:0}
+.gr .cols i{width:38%;max-width:24px;border-radius:4px 4px 0 0}
+.gr small{height:24px;line-height:24px;font-size:12px;color:var(--suave);text-align:center;white-space:nowrap}
+.gr.on small{font-weight:700;color:var(--tinta)}
+.dato{margin:10px 0 4px;font-size:15px}
+.graf summary{color:var(--oliva);font-size:14px;cursor:pointer;padding:6px 0}
+.graf table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.graf td,.graf th{padding:5px 4px;border-bottom:1px solid var(--linea);text-align:right}.graf td:first-child{text-align:left}

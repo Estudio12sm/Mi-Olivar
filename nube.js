@@ -119,7 +119,10 @@ async function pideNube(url, op = {}) {
     const t = await permiso(false); if (!t) throw Object.assign(new Error('sin permiso'), { status: 401 });
     const r = await fetch(url, { ...op, headers: { ...op.headers, Authorization: 'Bearer ' + t } });
     if (r.status === 401) { ponToken(null); if (i === 0) continue; }
-    if (!r.ok) throw Object.assign(new Error('Nube ' + r.status), { status: r.status });
+    if (!r.ok) {
+      let motivo = ''; try { const e = (await r.json()).error; motivo = e?.errors?.[0]?.reason || e?.details?.[0]?.reason || e?.code || e?.status || ''; } catch { }
+      throw Object.assign(new Error('Nube ' + r.status + ' ' + motivo), { status: r.status, motivo: String(motivo) });
+    }
     return r;
   }
 }

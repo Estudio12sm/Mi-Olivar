@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Datos (IndexedDB) ===== */
-const TABLAS = ['fincas', 'arboles', 'incidencias', 'gastos', 'fotos', 'tipos'];
+const TABLAS = ['fincas', 'arboles', 'incidencias', 'gastos', 'fotos', 'tipos', 'ingresos', 'productos'];
 const S = Object.fromEntries(TABLAS.map(t => [t, new Map()]));
 let db;
 const ESTADOS = {
@@ -23,7 +23,7 @@ const ls = { get: k => { try { return localStorage.getItem(k); } catch { return 
 
 function abrirDB() {
   return new Promise((ok, mal) => {
-    const r = indexedDB.open('mi-olivar', 2);
+    const r = indexedDB.open('mi-olivar', 3);
     r.onupgradeneeded = () => { const d = r.result, hay = d.objectStoreNames; TABLAS.forEach(t => hay.contains(t) || d.createObjectStore(t, { keyPath: 'id' })); hay.contains('blobs') || d.createObjectStore('blobs'); };
     r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error);
   });
@@ -116,6 +116,7 @@ let p_acaba = null;
 const CLASES = {
   estado: { base: Object.values(ESTADOS).map(e => e[0]), tabla: 'arboles', campo: 'estado', titulo: 'Estados del árbol', uso: ['árbol', 'árboles'] },
   gasto: { base: CATEGORIAS, tabla: 'gastos', campo: 'categoria', titulo: 'Tipos de gasto', uso: ['gasto', 'gastos'] },
+  ingreso: { base: ['Venta de aceituna', 'Venta de aceite', 'Subvención / PAC', 'Otros'], tabla: 'ingresos', campo: 'tipo', titulo: 'Tipos de ingreso', uso: ['ingreso', 'ingresos'] },
   documento: { base: ['Factura', 'Escritura / catastro', 'Seguro', 'Subvención / PAC', 'Análisis de suelo u hoja', 'Contrato', 'Maquinaria', 'Otros'], tabla: 'fotos', campo: 'clase', titulo: 'Tipos de documento', uso: ['documento', 'documentos'] },
   problema: { base: PROBLEMAS, tabla: 'incidencias', campo: 'tipo', titulo: 'Tipos de problema', uso: ['problema', 'problemas'] }
 };
@@ -180,6 +181,7 @@ function fTipo(c, id) {
       const l = !E && t.id && nombre !== t.nombre ? usos(c, t.nombre) : [];
       await guarda('tipos', { ...t, nombre, icono, ...(E ? { color: d.color, mal: !fijo && !!d.mal } : {}) });
       for (const x of l) await guarda(CLASES[c].tabla, { ...x, [CLASES[c].campo]: nombre });
+      if (c === 'gasto' && t.id) for (const x of vivos('productos').filter(x => x.categoria === t.nombre)) await guarda('productos', { ...x, categoria: nombre });
     });
 }
 
@@ -245,7 +247,7 @@ V.inicio = () => {
       : '<div class="vacio">Ningún árbol pendiente.</div>'}
   <h2>Gastado en la campaña ${c}</h2>
   <p class="total">${eur(g.reduce((s, x) => s + x.importe, 0))}</p>
-  <div class="fila"><button class="pri" data-act="gasto">Apuntar gasto</button><a class="btn" href="#/gastos">Ver gastos</a></div>
+  <div class="fila"><button class="pri" data-act="gasto">Apuntar gasto</button><button data-act="escanear">Escanear</button><a class="btn" href="#/estadisticas">Estadísticas</a></div>
   <h2>Documentos (${fotosDe('doc').length})</h2><div class="fila"><a class="btn" href="#/documentos">Ver documentos</a><button data-act="documento">Añadir documento</button></div>
   <p><a href="#/ayuda">Cómo se usa la app</a></p>`;
 };
@@ -292,7 +294,7 @@ V.gastos = () => {
   const l = gastosFiltrados(), tot = l.reduce((s, g) => s + g.importe, 0);
   const grupo = f => { const m = new Map(); l.forEach(g => m.set(f(g), (m.get(f(g)) || 0) + g.importe)); return [...m].sort((a, b) => b[1] - a[1]); };
   const tablaG = g => `<ul class="lista">${g.map(([k, v]) => `<li><div class="it"><span class="cre">${esc(k)}<div class="barra"><i style="width:${tot > 0 ? Math.max(0, Math.round(v / tot * 100)) : 0}%"></i></div></span><span class="num">${eur(v)}</span></div></li>`).join('')}</ul>`;
-  return `<div class="fila"><button class="pri" data-act="gasto">Apuntar gasto</button><button data-act="csv"${l.length ? '' : ' disabled'}>Pasar a Excel</button><a class="btn" href="#/tipos/gasto">Editar tipos</a></div>
+  return `${subnav('gastos')}<div class="fila"><button class="pri" data-act="gasto">Apuntar gasto</button><button data-act="escanear">Escanear</button><button data-act="csv"${l.length ? '' : ' disabled'}>Pasar a Excel</button><a class="btn" href="#/tipos/gasto">Editar tipos</a></div>
   <div class="fila"><select data-fg="camp" aria-label="Campaña">${opciones([...cs.map(c => [c, 'Campaña ' + c]), ['', 'Todas las campañas']], fg.camp)}</select><select data-fg="finca" aria-label="Finca">${opFincas(fg.finca, 'Todas las fincas')}</select></div>
   <p class="total">${eur(tot)}</p>
   ${l.length ? `<h2>Por tipo</h2>${tablaG(grupo(g => g.categoria))}${fg.finca ? '' : `<h2>Por finca</h2>${tablaG(grupo(g => g.finca ? nomFinca(g.finca) : 'General'))}`}
@@ -312,7 +314,7 @@ V.ayuda = () => `<h2 style="margin-top:0">Para empezar</h2>
   <p>1. En <b>Árboles</b>, pulsa «Añadir finca» y crea las tuyas.</p><p>2. No hace falta meter todos los árboles: solo los que quieras vigilar.</p><p>3. Conecta tu nube con el botón de arriba a la derecha. Usa la misma cuenta en el móvil y en el ordenador.</p>
   <h2>Un árbol está mal</h2><p>1. Ponte junto al tronco y pulsa el <b>botón rojo</b> de Inicio.</p><p>2. Espera unos segundos a que afine el GPS.</p><p>3. Elige qué le pasa, haz la foto y guarda. Si sabes la fila y el número, ponlos: el GPS puede fallar unos metros.</p>
   <h2>Volver a ese árbol</h2><p>Ábrelo en «Pendientes de mirar» y pulsa <b>«Llévame hasta él»</b>. Verás los metros y la dirección. Cuando lo arregles, pulsa «Marcar resuelto».</p>
-  <h2>Gastos y facturas</h2><p>En <b>Gastos</b>, pulsa «Apuntar gasto» y añade la factura en foto o PDF. «Pasar a Excel» descarga lo que tengas filtrado.</p>
+  <h2>Gastos y facturas</h2><p>En <b>Cuentas</b>, pulsa «Escanear» y apunta al QR de la factura o al código de barras del producto. Si no tiene código, pulsa «Apuntar gasto» y añade la foto o el PDF.</p><p>Con una <b>pistola</b> no hay que pulsar nada: abre la app y dispara.</p><p>En «Ingresos» van las ventas y las ayudas. En «Estadísticas» ves si la campaña da dinero.</p>
   <h2>Poner tus nombres y fotos</h2><p>En <b>Ajustes</b>, «Nombres e iconos», puedes cambiar los estados del árbol y los tipos de gasto, problema y documento: renombrar, crear, borrar y ponerles una foto. En «Icono de la app» cambias el dibujo de Mi Olivar por otro o por una foto tuya.</p>
   <h2>Sin cobertura</h2><p>Todo se guarda en el móvil y se sube cuando abras la app con internet. El mapa enseña sin cobertura solo las zonas que ya hayas visto: ábrelo antes en casa.</p>
   <h2>El botón de arriba</h2><p><b>Al día:</b> todo está en tu nube. <b>Pendiente</b> o <b>Subir cambios:</b> falta subir algo, púlsalo con internet. <b>Solo aquí:</b> los datos están únicamente en este aparato.</p>`;
@@ -328,7 +330,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
     : nubesActivas().length ? botonesNube() : '<p class="vacio">La nube todavía no está activada en esta versión. Los datos se guardan solo en este dispositivo.</p>'}
   <h2>Campaña</h2><label>La campaña empieza en<select data-camp>${opciones(['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map((m, i) => [String(i + 1), m]), String(inicioCampana()))}</select></label>
   <h2>Icono de la app</h2><div class="fila"><a class="btn" href="#/icono"><img class="ico" alt="" style="border-radius:10px;border:0;margin-right:10px" src="${iconoPropio() || 'icons/icon-192.png'}">Cambiar el icono</a></div>
-  <h2>Nombres e iconos</h2><p class="suave">Cambia los nombres, crea los tuyos y ponles una foto.</p><div class="fila"><a class="btn" href="#/tipos/estado">Estados del árbol</a><a class="btn" href="#/tipos/gasto">Tipos de gasto</a><a class="btn" href="#/tipos/problema">Tipos de problema</a><a class="btn" href="#/tipos/documento">Tipos de documento</a></div>
+  <h2>Nombres e iconos</h2><p class="suave">Cambia los nombres, crea los tuyos y ponles una foto.</p><div class="fila"><a class="btn" href="#/tipos/estado">Estados del árbol</a><a class="btn" href="#/tipos/gasto">Tipos de gasto</a><a class="btn" href="#/tipos/ingreso">Tipos de ingreso</a><a class="btn" href="#/tipos/problema">Tipos de problema</a><a class="btn" href="#/tipos/documento">Tipos de documento</a></div>
   <h2>Copia de seguridad</h2><p class="suave">Descarga fincas, árboles, problemas y gastos en un archivo. Las fotos y los documentos no van dentro: esos están en tu nube.</p>
   <div class="fila"><button data-act="exportar">Descargar copia</button><button data-act="importar">Recuperar copia</button></div>
   ${enAndroid() || enPC() ? '' : `<h2>Instalar la app</h2>
@@ -336,7 +338,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave">Mapas: © Instituto Geográfico Nacional de España. Versión 1.8</p>`; };
+  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lector de códigos: ZXing. Versión 1.9</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
@@ -456,7 +458,7 @@ function montaGuia(id) {
 }
 
 /* ===== Navegación ===== */
-const TIT = { inicio: 'Mi Olivar', mapa: 'Mapa', arboles: 'Fincas y árboles', gastos: 'Gastos', ajustes: 'Ajustes', documentos: 'Documentos', ayuda: 'Cómo se usa', icono: 'Icono de la app', ir: 'Ir al árbol' };
+const TIT = { inicio: 'Mi Olivar', mapa: 'Mapa', arboles: 'Fincas y árboles', gastos: 'Gastos', ingresos: 'Ingresos', estadisticas: 'Estadísticas', productos: 'Productos', ajustes: 'Ajustes', documentos: 'Documentos', ayuda: 'Cómo se usa', icono: 'Icono de la app', ir: 'Ir al árbol' };
 function ruta() { const [, v, id] = location.hash.split('/'); return [V[v] ? v : 'inicio', id ? decodeURIComponent(id) : '']; }
 function pinta(arriba) {
   const [v, id] = ruta(), m = $('#vista');
@@ -464,7 +466,7 @@ function pinta(arriba) {
   m.className = v === 'mapa' || v === 'ir' ? 'lleno' : '';
   m.innerHTML = V[v](id);
   $('#titulo').textContent = v === 'arbol' ? (uno('arboles', id) ? nomArbol(uno('arboles', id)) : 'Árbol') : v === 'tipos' ? CLASES[id]?.titulo || 'Tipos' : TIT[v];
-  const on = { arbol: 'arboles', ir: 'arboles', documentos: 'inicio', ayuda: 'inicio', icono: 'ajustes', tipos: id === 'gasto' ? 'gastos' : id === 'documento' ? 'inicio' : id === 'estado' ? 'arboles' : 'ajustes' }[v] || v;
+  const on = { arbol: 'arboles', ir: 'arboles', documentos: 'inicio', ayuda: 'inicio', icono: 'ajustes', ingresos: 'gastos', estadisticas: 'gastos', productos: 'gastos', tipos: id === 'gasto' || id === 'ingreso' ? 'gastos' : id === 'documento' ? 'inicio' : id === 'estado' ? 'arboles' : 'ajustes' }[v] || v;
   document.querySelectorAll('#nav a').forEach(a => { const s = a.hash === '#/' + on; a.classList.toggle('on', s); s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   if (v === 'mapa') montaMapa(); if (v === 'ir') montaGuia(id);
   if (arriba) scrollTo(0, 0);
@@ -473,15 +475,15 @@ function pinta(arriba) {
 
 /* ===== Formularios ===== */
 const dlg = $('#dlg'); let alGuardar = null;
-function abre(html, fn) { dlg.innerHTML = html; alGuardar = fn; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; pintaFotosDlg(); }
+function abre(html, fn) { paraCamara(); dlg.innerHTML = html; alGuardar = fn; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; pintaFotosDlg(); }
 function pintaFotosDlg() { if (dlg.querySelector('[data-foto]')) pintaFotos(); }
 const cierra = () => { p_acaba?.(); dlg.close(); };
-dlg.addEventListener('close', () => { p_acaba?.(); document.body.append(cajaAviso); dlg.innerHTML = ''; alGuardar = null; });
+dlg.addEventListener('close', () => { p_acaba?.(); paraCamara(); document.body.append(cajaAviso); dlg.innerHTML = ''; alGuardar = null; });
 const pie = (id, act) => `<div class="pie"><button type="button" data-act="cerrar">Cancelar</button>${id ? `<button type="button" class="mal" data-act="${act}" data-id="${esc(id)}">Borrar</button>` : ''}<button class="pri">Guardar</button></div>`;
 dlg.addEventListener('submit', async e => {
   e.preventDefault(); if (!alGuardar) return;
   const b = e.target.querySelector('.pie .pri'); b.disabled = true;
-  try { const r = await alGuardar(Object.fromEntries(new FormData(e.target)), e.target); if (r !== false) { cierra(); pinta(); } }
+  try { const r = await alGuardar(Object.fromEntries(new FormData(e.target)), e.target); if (r !== false) { const otro = e.target.dataset.otro; cierra(); pinta(); if (otro) setTimeout(fEscaner, 60); } else delete e.target.dataset.otro; }
   catch (x) { console.error(x); aviso('No se ha podido guardar. Puede que no quede espacio en el dispositivo.', 6000); }
   b.disabled = false;
 });
@@ -564,17 +566,24 @@ function fProblema() {
     if (cerca.length) $('#quien').innerHTML = `<label>¿Es uno de estos?<select name="cual" data-cual>${opciones([['', 'No, es un árbol nuevo'], ...cerca.map(([a, m]) => [a.id, `${nomArbol(a)}, a ${dist(m)}`])], '')}</select></label>`;
   }).catch(e => { const g = $('#gps'); if (g) { g.textContent = errorGPS(e); $('#mano').hidden = false; } });
 }
-function fGasto(id) {
-  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca };
-  abre(`<form><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2><div class="dos"><label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${g.importe == null ? '' : String(g.importe).replace('.', ',')}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label></div>
-  ${campoTipo('gasto', 'categoria', 'Tipo', g.categoria)}<label>Concepto<input name="concepto" placeholder="Qué has comprado" value="${esc(g.concepto)}"></label>
-  <div class="dos"><label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label><label>Proveedor<input name="proveedor" value="${esc(g.proveedor)}"></label></div>
-  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${g.id ? htmlFotos(g.id) : ''}${campoFotos('Factura o ticket (foto o PDF)', true)}${pie(g.id, 'borragasto')}</form>`,
+// «pre» trae lo leído de un QR o de un código de barras; «archivo», la foto de la factura.
+function fGasto(id, pre, archivo) {
+  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo;
+  abre(`<form><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
+  <div class="dos"><label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${enEuros(g.importe)}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label></div>
+  ${campoTipo('gasto', 'categoria', 'Tipo', g.categoria)}${cod ? '' : `<label>Concepto<input name="concepto" placeholder="Qué has comprado" value="${esc(g.concepto)}"></label>`}
+  <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.nif ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label>` : ''}</div>
+  <datalist id="provs">${[...new Set(vivos('gastos').map(x => x.proveedor).filter(Boolean))].sort(cmp).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${g.id ? htmlFotos(g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
     async (d, form) => {
       const n = numero(d.importe); if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
+      const ud = numero(d.unidades), pu = numero(d.precioUd); if ([ud, pu].some(x => x != null && !(x >= 0))) { aviso('Revisa las unidades y el precio.'); return false; }
       const cat = await tipoElegido('gasto', d.categoria, d.tipoNuevo); if (!cat) return false; d.categoria = cat;
-      const r = await guarda('gastos', { ...g, importe: Math.round(n * 100) / 100, fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca });
-      await guardaFotos(form, r.id, 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria));
+      const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(g.nif ? { numFactura: d.numFactura.trim() } : {}) });
+      if (cod && !vivos('gastos').some(x => x.codigo === cod && x.fecha > r.fecha)) await guarda('productos', { ...(S.productos.get(idProducto(cod)) || {}), id: idProducto(cod), codigo: cod, nombre: r.concepto, categoria: r.categoria, precio: r.precioUd, proveedor: r.proveedor, borrado: false });
+      const nom = 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria);
+      if (archivo) await guardaFotos({ fotos: { files: [archivo] } }, r.id, nom);
+      await guardaFotos(form, r.id, nom);
     });
 }
 
@@ -601,6 +610,11 @@ function descarga(nombre, texto, tipo) {
   if (enAndroid()) return comparteAndroid(nombre, new Blob([texto], { type: tipo }));
   const u = URL.createObjectURL(new Blob([texto], { type: tipo })), a = document.createElement('a');
   a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+function tablaExcel(nombre, cab, filas) {
+  // Un texto que empiece por = + - @ se escribe como texto para que Excel no lo ejecute.
+  const q = v => { if (typeof v === 'number') return String(v).replace('.', ','); v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  return descarga(nombre, '\ufeff' + [cab, ...filas].map(f => f.map(q).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
 }
 const A = {
   tipo: d => fTipo(d.c, d.id),
@@ -637,7 +651,7 @@ const A = {
     const a = uno('arboles', i.arbol); if (a) await guarda('arboles', { ...a, estado: abiertas(a.id).length ? estadoPor('', a.estado) : esMal(a) ? 'sano' : a.estado }); pinta();
   },
   async borrafinca(d) {
-    if (vivos('arboles').some(a => a.finca === d.id) || vivos('gastos').some(g => g.finca === d.id) || fotosDe('doc').some(g => g.finca === d.id)) return aviso('Esta finca tiene árboles, gastos o documentos. Muévelos o bórralos antes.', 6000);
+    if (vivos('arboles').some(a => a.finca === d.id) || vivos('gastos').some(g => g.finca === d.id) || fotosDe('doc').some(g => g.finca === d.id) || vivos('ingresos').some(g => g.finca === d.id)) return aviso('Esta finca tiene árboles, gastos, ingresos o documentos. Muévelos o bórralos antes.', 6000);
     if (confirm('¿Borrar esta finca?')) { await borra('fincas', d.id); if (filtro.finca === d.id) filtro.finca = ''; if (fg.finca === d.id) fg.finca = ''; cierra(); pinta(); }
   },
   async borraarbol(d) {
@@ -651,6 +665,13 @@ const A = {
     const a = uno('arboles', i.arbol); if (a && !abiertas(a.id).length) await guarda('arboles', { ...a, estado: esMal(a) ? 'sano' : a.estado }); cierra(); pinta();
   },
   async borragasto(d) { if (confirm('¿Borrar este gasto?')) { await borraFotos(d.id); await borra('gastos', d.id); cierra(); pinta(); } },
+  escanear: () => fEscaner(),
+  otro(d, b) { const f = b.closest('form'); f.dataset.otro = '1'; if (!f.reportValidity()) return delete f.dataset.otro; f.requestSubmit(); },
+  producto: d => fProducto(d.id), ingreso: d => fIngreso(d.id),
+  async borraproducto(d) { if (confirm('¿Olvidar este producto? Los gastos ya apuntados se quedan.')) { await borra('productos', d.id); cierra(); pinta(); } },
+  async borraingreso(d) { if (confirm('¿Borrar este ingreso?')) { await borraFotos(d.id); await borra('ingresos', d.id); cierra(); pinta(); } },
+  barra(d, b) { const f = b.closest('figure'); f.querySelectorAll('.gr').forEach(x => x.classList.toggle('on', x === b)); f.querySelector('.dato').textContent = d.t; },
+  csvi: () => tablaExcel(`ingresos-${(fi.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Finca', 'Comprador', 'Kilos', 'Precio por kilo', 'Rendimiento', 'Notas', 'Importe'], ingresosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.tipo, g.finca ? nomFinca(g.finca) : 'General', g.comprador, g.kilos, g.precioKg, g.rendimiento, g.notas, g.importe])),
   async verfoto(d) {
     const f = uno('fotos', d.id); if (!f) return;
     let b = await blobFoto(d.id).catch(() => null); const ext = extDe(f), doc = f.de === 'doc';
@@ -670,13 +691,7 @@ const A = {
   },
   documento: d => fDocumento(d.id),
   async borrafoto(d) { if (confirm('¿Borrar este archivo?')) { await borra('fotos', d.id); await quitaBlob(d.id); cierra(); pinta(); } },
-  csv() {
-    // Un texto que empiece por = + - @ se escribe como texto para que Excel no lo ejecute.
-    const q = v => { v = String(v ?? ''); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
-    const f = [['Fecha', 'Campaña', 'Tipo', 'Concepto', 'Cantidad', 'Proveedor', 'Finca', 'Importe'].map(q).join(';')];
-    gastosFiltrados().forEach(g => f.push([fecha(g.fecha), campana(g.fecha), g.categoria, g.concepto, g.cantidad, g.proveedor, g.finca ? nomFinca(g.finca) : 'General'].map(q).join(';') + ';' + g.importe.toFixed(2).replace('.', ',')));
-    descarga(`gastos-${(fg.camp || 'todos').replace('/', '-')}.csv`, '\ufeff' + f.join('\r\n'), 'text/csv;charset=utf-8');
-  },
+  csv: () => tablaExcel(`gastos-${(fg.camp || 'todos').replace('/', '-')}.csv`, ['Fecha', 'Campaña', 'Tipo', 'Concepto', 'Cantidad', 'Proveedor', 'NIF', 'Factura', 'Finca', 'Importe'], gastosFiltrados().map(g => [fecha(g.fecha), campana(g.fecha), g.categoria, g.concepto, g.cantidad, g.proveedor, g.nif, g.numFactura, g.finca ? nomFinca(g.finca) : 'General', g.importe])),
   exportar() { descarga(`mi-olivar-${hoy()}.json`, JSON.stringify(paquete()), 'application/json'); },
   importar() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
@@ -703,7 +718,10 @@ document.addEventListener('change', e => {
   else if (t.dataset.fg) { fg[t.dataset.fg] = t.value; pinta(); }
   else if (t.dataset.fd) { fd[t.dataset.fd] = t.value; $('#ldoc').innerHTML = listaDocs(); }
   else if ('icono' in t.dataset) { if (t.files[0]) hazIcono(t.files[0], 256).then(guardaIcono).catch(() => aviso('Esa foto no se puede usar. Prueba con otra.')); }
-  else if ('camp' in t.dataset) { ls.set('mesCampana', t.value); fg.camp = null; }
+  else if (t.dataset.fi) { fi[t.dataset.fi] = t.value; pinta(); }
+  else if (t.dataset.fe) { fe[t.dataset.fe] = t.value; pinta(); }
+  else if ('fotoqr' in t.dataset) { if (t.files[0]) { paraCamara(); aviso('Buscando el código…'); leeFotoQR(t.files[0]); } }
+  else if ('camp' in t.dataset) { ls.set('mesCampana', t.value); fg.camp = fi.camp = fe.camp = null; }
   else if ('tipo' in t.dataset) { const n = t.form.querySelector('[data-nuevo]'); n.hidden = t.value !== '+'; if (!n.hidden) n.querySelector('input').focus(); }
   else if ('cual' in t.dataset) $('#nuevo').hidden = !!t.value;
 });
@@ -712,10 +730,12 @@ document.addEventListener('input', e => { if ('busca' in e.target.dataset) { fd.
 
 /* ===== Sincronización (nube.js pone Google Drive u OneDrive) ===== */
 let ocupado = false, faltaPermiso = false, tSync;
-const paquete = () => ({ app: 'mi-olivar', version: 1, ...Object.fromEntries(TABLAS.map(t => [t, [...S[t].values()]])) });
+let otros = {}; // listas de una versión más nueva de la app: se conservan tal cual al volver a subir
+const paquete = () => ({ ...otros, app: 'mi-olivar', version: 1, ...Object.fromEntries(TABLAS.map(t => [t, [...S[t].values()]])) });
 // Por cada apunte gana la versión modificada más tarde.
 async function mezcla(p) {
   if (p?.app !== 'mi-olivar') throw new Error('formato'); let n = 0;
+  for (const k in p) if (Array.isArray(p[k]) && !TABLAS.includes(k)) otros[k] = p[k];
   for (const t of TABLAS) {
     const nuevos = (Array.isArray(p[t]) ? p[t] : []).filter(r => r && typeof r.id === 'string' && Number.isFinite(r.mod) && !(S[t].get(r.id)?.mod >= r.mod));
     if (!nuevos.length) continue;
@@ -750,7 +770,7 @@ async function sincroniza(manual) {
   } catch (e) {
     console.error(e); if (e.status === 401) faltaPermiso = true;
     if (!ls.get('ultima') && !tokenGuardado()) ls.set('modo', null);
-    if (manual) aviso(e.status === 401 ? 'Hay que volver a entrar en la cuenta. Pulsa el botón de arriba.' : e.status === 403 || e.status === 507 ? 'La nube no lo permite. Mira si queda espacio en la cuenta.' : !e.status ? 'No se ha podido conectar. Los datos siguen guardados aquí.' : 'No se ha podido sincronizar. Los datos siguen guardados aquí.', 7000);
+    if (manual) aviso(e.status === 401 ? 'Hay que volver a entrar en la cuenta. Pulsa el botón de arriba.' : e.status === 403 || e.status === 507 ? (/accessNotConfigured|SERVICE_DISABLED/.test(e.motivo) ? 'La API de Google Drive no está activada en Google Cloud.' : /insufficient|SCOPE/i.test(e.motivo) ? 'Falta el permiso de Drive. En Ajustes, desconecta, vuelve a conectar y marca la casilla.' : /quota/i.test(e.motivo) || e.status === 507 ? 'No queda espacio en tu nube.' : 'La nube no lo permite' + (e.motivo ? ` (${e.motivo})` : '') + '.') : !e.status ? 'No se ha podido conectar. Los datos siguen guardados aquí.' : 'No se ha podido sincronizar. Los datos siguen guardados aquí.', 7000);
   }
   ocupado = false; estadoNube(); if (!dlg.open && (cambios || ['ajustes', 'inicio'].includes(ruta()[0])) && !['mapa', 'ir'].includes(ruta()[0])) pinta();
 }
@@ -764,6 +784,7 @@ function estadoNube() {
 
 /* ===== Arranque ===== */
 (async () => {
+  if (document.readyState === 'loading') await new Promise(r => document.addEventListener('DOMContentLoaded', r, { once: true }));
   try {
     db = await abrirDB(); db.onversionchange = () => db.close();
     for (const t of TABLAS) (await pide(tabla(t).getAll())).forEach(r => S[t].set(r.id, r));
