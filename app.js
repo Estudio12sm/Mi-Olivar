@@ -339,7 +339,7 @@ V.ajustes = () => { const m = modoNube(), u = ls.get('ultima'); return `<h2 styl
   <p><b>Ordenador:</b> en Chrome o Edge, icono de instalar en la barra de direcciones. En un Mac con Safari, Archivo > Añadir al Dock.</p>
   <p><b>Android:</b> ábrela en Chrome, menú de tres puntos, «Instalar aplicación».</p>`}
   <p class="suave">El registro oficial de tratamientos fitosanitarios se hace en el cuaderno digital de tu comunidad autónoma. Esta app no lo sustituye.</p>
-  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lectores: ZXing, Tesseract y PDF.js. Versión 2.0</p>`; };
+  <p class="suave"><a href="privacidad.html">Privacidad</a>. Mapas: © Instituto Geográfico Nacional de España. Lectores: ZXing, Tesseract y PDF.js. Versión 2.1</p>`; };
 
 /* ===== Icono de la app: uno de los preparados o una foto. Se guarda en «tipos» y viaja con la nube. ===== */
 const DIBUJOS = {
@@ -569,18 +569,22 @@ function fProblema() {
 }
 // «pre» trae lo leído de un QR o de un código de barras; «archivo», la foto de la factura.
 function fGasto(id, pre, archivo) {
-  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo;
+  const g = uno('gastos', id) || { fecha: hoy(), finca: fg.finca, ...pre }, cod = g.codigo, raiz = g.grupo || g.id, resto = g.id ? vivos('gastos').filter(x => x.id !== g.id && (x.grupo || x.id) === raiz) : [];
   abre(`<form${g.id || pre ? '' : ' data-nuevogasto'}><h2>${g.id ? 'Editar gasto' : 'Apuntar gasto'}</h2>${g.id || pre ? '' : '<button type="button" style="width:100%" data-act="escanear">Escanear factura o producto</button>'}${cod ? `<p class="suave">Código ${esc(cod)}</p><label>Producto<input name="concepto" required maxlength="80" value="${esc(g.concepto)}"></label><div class="dos"><label>Unidades<input name="unidades" inputmode="decimal" data-por="precioUd" value="${enComa(g.unidades)}"></label><label>Precio unidad (€)<input name="precioUd" inputmode="decimal" data-por="unidades" value="${enComa(g.precioUd)}"></label></div>` : ''}
   <div class="dos"><label>Importe (€)<input name="importe" inputmode="decimal" required placeholder="0,00" value="${enEuros(g.importe)}"></label><label>Fecha<input type="date" name="fecha" required value="${esc(g.fecha)}"></label></div>
   ${campoTipo('gasto', 'categoria', 'Tipo', g.categoria)}${cod ? '' : `<label>Concepto<input name="concepto" placeholder="Qué has comprado" value="${esc(g.concepto)}"></label>`}
   <div class="dos">${cod ? '' : `<label>Cantidad<input name="cantidad" placeholder="500 kg" value="${esc(g.cantidad)}"></label>`}<label>Proveedor<input name="proveedor" list="provs" value="${esc(g.proveedor)}"></label>${g.nif || g.numFactura ? `<label>Nº de factura<input name="numFactura" value="${esc(g.numFactura)}"></label>` : ''}</div>
   <datalist id="provs">${[...new Set(vivos('gastos').map(x => x.proveedor).filter(Boolean))].sort(cmp).map(x => `<option value="${esc(x)}">`).join('')}</datalist>
-  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${g.id ? htmlFotos(g.grupo || g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
+  <label>Finca<select name="finca">${opFincas(g.finca, 'General (todas)')}</select></label>${resto.length ? `<label class="marca"><input type="checkbox" name="todaFactura">Poner esta finca en toda la factura</label><p class="suave">La factura tiene ${resto.length + 1} conceptos. El proveedor, la fecha y el número se cambian en todos a la vez.</p>` : ''}${g.id ? htmlFotos(g.grupo || g.id) : ''}${archivo ? '<p class="gps">La foto de la factura se guarda con el gasto.</p>' : ''}${campoFotos(archivo ? 'Añadir otra foto o PDF' : 'Factura o ticket (foto o PDF)', true)}${cod && !g.id ? '<div class="pie"><button type="button" style="flex:1" data-act="otro">Guardar y escanear otro</button></div>' : ''}${pie(g.id, 'borragasto')}</form>`,
     async (d, form) => {
       const n = numero(d.importe); if (n == null || !Number.isFinite(n)) { aviso('Revisa el importe.'); return false; }
       const ud = numero(d.unidades), pu = numero(d.precioUd); if ([ud, pu].some(x => x != null && !(x >= 0))) { aviso('Revisa las unidades y el precio.'); return false; }
       const cat = await tipoElegido('gasto', d.categoria, d.tipoNuevo); if (!cat) return false; d.categoria = cat;
       const r = await guarda('gastos', { ...g, importe: redondea(n), fecha: d.fecha, categoria: d.categoria, concepto: d.concepto.trim(), cantidad: cod ? (ud == null ? '' : nf(ud) + ' ud') : d.cantidad.trim(), proveedor: d.proveedor.trim(), finca: d.finca, ...(cod ? { unidades: ud, precioUd: pu ?? (ud > 0 ? redondea(n / ud, 4) : null) } : {}), ...(d.numFactura == null ? form.leido : { numFactura: d.numFactura.trim() }) });
+      for (const x of resto) {
+        const y = { ...x, proveedor: r.proveedor, fecha: r.fecha, numFactura: r.numFactura, finca: d.todaFactura ? r.finca : x.finca };
+        if (['proveedor', 'fecha', 'numFactura', 'finca'].some(k => (y[k] || '') !== (x[k] || ''))) await guarda('gastos', y);
+      }
       if (cod && !vivos('gastos').some(x => x.codigo === cod && x.fecha > r.fecha)) await guarda('productos', { ...(S.productos.get(idProducto(cod)) || {}), id: idProducto(cod), codigo: cod, nombre: r.concepto, categoria: r.categoria, precio: r.precioUd, proveedor: r.proveedor, borrado: false });
       const nom = 'Factura ' + d.fecha + ' ' + (d.concepto.trim() || d.categoria);
       if (archivo) await guardaFotos({ fotos: { files: [].concat(archivo) } }, r.id, nom);
@@ -669,7 +673,7 @@ const A = {
     // Si otros gastos comparten su factura, la factura pasa al siguiente.
     const h = vivos('gastos').filter(g => g.grupo === d.id); if (h.length) { for (const f of fotosDe(d.id)) await guarda('fotos', { ...f, de: h[0].id }); for (const g of h) await guarda('gastos', { ...g, grupo: g === h[0] ? '' : h[0].id }); }
     await borraFotos(d.id); await borra('gastos', d.id); cierra(); pinta(); } },
-  escanear: () => fEscaner(), unsolo: (d, b) => b.closest('form').unSolo(),
+  detalle: d => fDetalle(d.c, d.k), escanear: () => fEscaner(), unsolo: (d, b) => b.closest('form').unSolo(),
   otro(d, b) { const f = b.closest('form'); f.dataset.otro = '1'; if (!f.reportValidity()) return delete f.dataset.otro; f.requestSubmit(); },
   producto: d => fProducto(d.id), ingreso: d => fIngreso(d.id),
   async borraproducto(d) { if (confirm('¿Olvidar este producto? Los gastos ya apuntados se quedan.')) { await borra('productos', d.id); cierra(); pinta(); } },

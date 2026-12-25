@@ -164,6 +164,21 @@ document.addEventListener('input', e => {
 });
 
 /* --- Estadísticas --- */
+const claveDe = { categoria: x => x.categoria, finca: x => x.finca ? nomFinca(x.finca) : 'General', proveedor: x => x.proveedor || 'Sin proveedor' };
+// Los gastos que hay detrás de una línea. Si es un proveedor, su nombre y su NIF se corrigen aquí para todos a la vez.
+function fDetalle(c, k) {
+  const l = filtra('gastos', fe.camp, fe.finca).filter(x => claveDe[c](x) === k).sort((a, b) => cmp(b.fecha, a.fecha) || b.importe - a.importe), prov = c === 'proveedor' && l[0]?.proveedor, todos = prov ? vivos('gastos').filter(x => x.proveedor === prov) : [], nif = todos.find(x => x.nif)?.nif || '';
+  abre(`<form><h2>${prov ? 'Editar proveedor' : esc(k)}</h2>${prov ? `<label>Nombre<input name="nombre" required maxlength="80" value="${esc(prov)}"></label><label>NIF<input name="nif" autocomplete="off" value="${esc(nif)}"></label><p class="suave">Se cambia en ${todos.length === 1 ? 'su gasto' : `sus ${todos.length} gastos`}, también en los de otras campañas.</p>` : ''}
+  <h2 style="margin-top:20px">${l.length} ${l.length === 1 ? 'gasto' : 'gastos'}, ${eur(suma(l))}</h2><ul class="lista">${l.map(x => `<li><button type="button" class="it" data-act="gasto" data-id="${esc(x.id)}"><span class="cre"><b>${esc(x.concepto || x.categoria)}</b><small>${[fecha(x.fecha), c !== 'categoria' && x.categoria, c !== 'finca' && claveDe.finca(x), c !== 'proveedor' && x.proveedor].filter(Boolean).map(esc).join(' · ')}</small></span><span class="num">${eur(x.importe)}</span></button></li>`).join('')}</ul>
+  <div class="pie"><button type="button" data-act="cerrar">${prov ? 'Cancelar' : 'Cerrar'}</button>${prov ? '<button class="pri">Guardar</button>' : ''}</div></form>`,
+    async d => {
+      if (!prov) return; const n = d.nombre.trim(), nf2 = limpiaNif(d.nif); if (!n) { aviso('Falta el nombre.'); return false; }
+      if (n !== prov && vivos('gastos').some(x => x.proveedor === n) && !confirm(`Ya hay un proveedor «${n}». ¿Juntar los dos?`)) return false;
+      for (const x of todos) await guarda('gastos', { ...x, proveedor: n, ...(nf2 !== nif ? { nif: nf2 } : {}) });
+      for (const p of vivos('productos').filter(x => x.proveedor === prov)) await guarda('productos', { ...p, proveedor: n });
+      setTimeout(() => aviso('Proveedor cambiado.'), 50);
+    });
+}
 let fe = { camp: null, finca: '' };
 const COL = { gasto: '#b85a2b', ingreso: '#2f78b5', antes: '#b9bca9' };
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -189,13 +204,14 @@ V.estadisticas = () => {
   const cs = campanas().reverse().slice(-6), ini = inicioCampana();
   const porMes = l => { const m = Array(12).fill(0); l.forEach(x => { m[(+x.fecha.slice(5, 7) - ini + 12) % 12] += x.importe; }); return m; };
   const m1 = porMes(g), m0 = porMes(g0t), nMes = k => (ini - 1 + k) % 12, agrupa = (l, f) => { const m = new Map(); l.forEach(x => { const k = f(x); m.set(k, (m.get(k) || 0) + x.importe); }); return m; };
-  const lista = (f, extra, max = 99) => { const a = agrupa(g, f), b = agrupa(g0, f); let l = [...a].sort((x, y) => y[1] - x[1]); const resto = l.slice(max); l = l.slice(0, max); if (resto.length) l.push([`Otros ${resto.length}`, resto.reduce((s, x) => s + x[1], 0)]); return `<ul class="lista">${l.map(([k, v]) => `<li><div class="it"><span class="cre">${esc(k)}${extra ? extra(k, v) : ''}<div class="barra"><i style="width:${G > 0 ? Math.max(0, Math.round(v / G * 100)) : 0}%"></i></div></span><span class="num">${eur(v)}<br>${cambio(v, b.get(k))}</span></div></li>`).join('')}</ul>`; };
+  const lista = (c, f, extra, max = 99) => { const a = agrupa(g, f), b = agrupa(g0, f); let l = [...a].sort((x, y) => y[1] - x[1]); const ul = l => `<ul class="lista">${l.map(([k, v]) => `<li><button class="it" data-act="detalle" data-c="${c}" data-k="${esc(k)}"><span class="cre">${esc(k)}${extra ? extra(k, v) : ''}<div class="barra"><i style="width:${G > 0 ? Math.max(0, Math.round(v / G * 100)) : 0}%"></i></div></span><span class="num">${eur(v)}<br>${cambio(v, b.get(k))}</span></button></li>`).join('')}</ul>`; return ul(l.slice(0, max)) + (l.length > max ? `<details class="mas"><summary>Ver ${l.length - max} más</summary>${ul(l.slice(max))}</details>` : ''); };
   const pr = seriesPrecio().filter(s => s.puntos.length > 1).sort((a, b) => b.puntos.at(-1).p / b.puntos[0].p - a.puntos.at(-1).p / a.puntos[0].p).slice(0, 8);
   const haDe = k => vivos('fincas').find(f => f.nombre === k)?.hectareas;
   return `${cab}<div class="tarjs">${tarj('Resultado', `<span class="${I - G < 0 ? 'neg' : ''}">${eur(I - G)}</span>`, I - G < 0 ? 'Has gastado más de lo ingresado' : 'Ingresos menos gastos')}${tarj('Gastado', eur(G), dif(G, G0, 1))}${tarj('Ingresado', eur(I), dif(I, I0, -1))}${ha ? tarj('Gasto por hectárea', eur(G / ha), `${nf(ha)} ha`) : ''}${kg ? tarj('Gasto por kilo', eur(G / kg), `${nf(kg, 0)} kg vendidos`) : ''}</div>
   ${enCurso && (G0 || I0) ? `<p class="suave">La campaña está en curso: se compara con ${ant} hasta el mismo día.</p>` : ''}
+  ${g.length ? `<h2>Por proveedor</h2><p class="suave">Toca uno para corregirlo o ver sus gastos.</p>${lista('proveedor', claveDe.proveedor, null, 5)}` : ''}
   ${barras('Por campaña', cs.map(k => ({ et: k.slice(2), largo: 'Campaña ' + k, v: [suma(filtra('gastos', k, fe.finca)), suma(filtra('ingresos', k, fe.finca))] })), [['Gastos', COL.gasto], ['Ingresos', COL.ingreso]], Math.max(0, cs.indexOf(c)))}
   ${barras('Gasto por mes', m1.map((v, k) => ({ et: MESES[nMes(k)], v: [m0[k], v] })), [[ant, COL.antes], [c, COL.gasto]], enCurso ? (+h.slice(5, 7) - ini + 12) % 12 : 0)}
-  ${g.length ? `<h2>En qué se va el dinero</h2>${lista(x => x.categoria)}${fe.finca ? '' : `<h2>Por finca</h2>${lista(x => x.finca ? nomFinca(x.finca) : 'General', (k, v) => haDe(k) ? `<small>${eur(v / haDe(k))} por hectárea</small>` : '')}`}<h2>Por proveedor</h2>${lista(x => x.proveedor || 'Sin proveedor', null, 6)}` : ''}
+  ${g.length ? `<h2>En qué se va el dinero</h2><p class="suave">Toca una línea para ver sus gastos y corregirlos.</p>${lista('categoria', claveDe.categoria)}${fe.finca ? '' : `<h2>Por finca</h2>${lista('finca', claveDe.finca, (k, v) => haDe(k) ? `<small>${eur(v / haDe(k))} por hectárea</small>` : '')}`}` : ''}
   ${pr.length ? `<h2>Cómo cambian los precios</h2><ul class="lista">${pr.map(filaPrecio).join('')}</ul>` : ''}`;
 };

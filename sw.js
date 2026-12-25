@@ -1,5 +1,5 @@
 // Al publicar cambios, sube este número.
-const V = 'olivar-v11';
+const V = 'olivar-v12';
 const BASE = ['./', 'index.html', 'estilo.css', 'config.js', 'nube.js', 'app.js', 'cuentas.js', 'lectura.js', 'lib/zxing.js', 'lib/zxing.wasm', 'lib/capacitor.js', 'lib/social-login.js', 'manifest.webmanifest',
   'lib/leaflet.js', 'lib/leaflet.css', 'lib/images/layers.png', 'lib/images/layers-2x.png',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
